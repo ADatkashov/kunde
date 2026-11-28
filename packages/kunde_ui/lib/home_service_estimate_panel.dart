@@ -3,7 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:kunde_localization/kunde_formats.dart';
 
-import 'home_service_dispute_panel.dart' show DisputeRequest;
+import 'home_service_request.dart';
 import 'ride_strings.dart';
 
 /// Who is looking: the master proposes and withdraws, the customer decides, everyone else only reads.
@@ -30,7 +30,7 @@ class HomeServiceEstimatePanel extends StatefulWidget {
     super.key,
   });
 
-  final DisputeRequest request;
+  final HomeServiceRequest request;
   final String path;
   final EstimateRole role;
 
@@ -277,7 +277,7 @@ class _ItemDraft {
 class _ProposeSheet extends StatefulWidget {
   const _ProposeSheet({required this.request, required this.path});
 
-  final DisputeRequest request;
+  final HomeServiceRequest request;
   final String path;
 
   @override

@@ -1,7 +1,6 @@
 import 'package:kunde_api/home_service_cases_api.dart';
 import 'package:kunde_ui/home_service_cases_panel.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
-import 'package:kunde_ui/home_service_dispute_panel.dart';
 import 'package:kunde_ui/home_service_estimate_panel.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
@@ -470,13 +469,6 @@ class _HomeServicesOrderScreenState extends State<HomeServicesOrderScreen> {
           api: HomeServiceCasesApi(widget.auth),
           path: '$_path/cases',
           admin: true,
-        ),
-        HomeServiceDisputePanel(
-          key: ValueKey('admin-order-disputes-${widget.orderId}'),
-          request: widget.auth.authorizedJson,
-          path: '$_path/disputes',
-          canOpen: false,
-          canResolve: true,
         ),
         HomeServiceEstimatePanel(
           key: ValueKey('admin-order-estimates-${widget.orderId}'),

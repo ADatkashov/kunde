@@ -21,7 +21,7 @@
 | events | Мероприятия | `events` → `services/events` ✔ | `events`, `search` | — (UI в `leisure`) | (`leisure_*`) | leisure |
 | flowers | Цветы и подарки | `flowers` → `services/flowers` ✔ (шаги 1–2 [ADR-026](adr/ADR-026-flowers-gifts-domain.md): модуль, флаг `FLOWERS_ENABLED`, каталог, корзина и заказ; старый путь через вертикаль `FLOWERS_GIFTS` в `food` остаётся на переходный период) | `flowers/{categories,shops,shops/{id},products/popular,delivery-slots,cart/quote,orders}` | `flowers` (Consumer) | `flowers_*` (V74, V75) | partners |
 | education | Образование | `education` → `services/education` ✔ | `education`, `education/enrollments` | `education` | `education_*` | partners |
-| support | Поддержка | `support` → `services/support` ✔ | `me/support/cases` | (в `delivery`/`rides`) | `support.*` | platform.support |
+| support | Поддержка | `support` → `services/support` ✔ (единые обращения и споры, [ADR-028](adr/ADR-028-single-case-system-support-cases.md)) | `me/support/cases`; для Home Services — `home-services/bookings/{id}/cases` и др. (маршруты в `homeservices`, данные в `support.*`) | (в `delivery`/`rides`) | `support.*` | platform.support |
 | admin | Админ-панель | `admin` → `services/admin` ✔ | `admin/*` (auto, beauty, features, food, groceries, home-services, leisure, partners) | `admin_*`, `*_admin` | `identity.admin_*` | домены (однонаправленно) |
 | platform | (техническое ядро) | `platform` → `backend/platform` ✔; `config`, `KundeApplication` → `backend/app` ✔ | `health`, `poc` | — | `platform.*`, `identity.feature_toggle*` | — |
 

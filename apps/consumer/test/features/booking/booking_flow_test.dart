@@ -277,7 +277,7 @@ class _FakeBackend {
       return _json(record, 201);
     }
     if (path.startsWith('home-services/bookings/') &&
-        path.endsWith('/disputes')) {
+        path.endsWith('/cases')) {
       return _json([]);
     }
     if (path.startsWith('home-services/bookings/') &&

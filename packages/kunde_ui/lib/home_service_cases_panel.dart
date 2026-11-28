@@ -112,12 +112,13 @@ class _HomeServiceCasesPanelState extends State<HomeServiceCasesPanel> {
                             (summary['item'] as Map).cast<String, dynamic>();
                         final unread = summary['unread'] == true;
                         return ListTile(
+                          key: ValueKey('case-${item['id']}'),
                           leading: unread
                               ? Icon(Icons.mark_chat_unread_outlined,
                                   semanticLabel: s.t('Новые события',
                                       'Жаңа оқиғалар', 'New activity'))
                               : null,
-                          title: Text(_kind(s, item['kind'] as String)),
+                          title: Text(homeServiceCaseKindLabel(s, item['kind'] as String)),
                           subtitle:
                               Text(_caseStatus(s, item['status'] as String)),
                           trailing: const Icon(Icons.chevron_right),
@@ -141,11 +142,11 @@ class _HomeServiceCasesPanelState extends State<HomeServiceCasesPanel> {
   }
 }
 
-String _kind(RideStrings s, String kind) => kind == 'WARRANTY'
+String homeServiceCaseKindLabel(RideStrings s, String kind) => kind == 'WARRANTY'
     ? s.t('Гарантийное обращение', 'Кепілдік өтініші', 'Warranty claim')
     : s.t('Жалоба', 'Шағым', 'Complaint');
 
-String _reason(RideStrings s, String reason) => switch (reason) {
+String homeServiceCaseReasonLabel(RideStrings s, String reason) => switch (reason) {
       'SERVICE_NOT_DELIVERED' => s.t(
           'Услуга не оказана',
           'Қызмет көрсетілмеді',
@@ -154,6 +155,17 @@ String _reason(RideStrings s, String reason) => switch (reason) {
       'QUALITY' => s.t('Качество работы', 'Жұмыс сапасы', 'Quality of work'),
       'DAMAGE' => s.t('Повреждение', 'Зақым', 'Damage'),
       'CONDUCT' => s.t('Поведение', 'Мінез-құлық', 'Conduct'),
+      'NO_SHOW' => s.t('Мастер не пришёл', 'Шебер келмеді', 'The master did not come'),
+      'INCOMPLETE_WORK' => s.t(
+          'Работа не завершена',
+          'Жұмыс аяқталмады',
+          'The work is incomplete',
+        ),
+      'UNAGREED_EXTRA_COST' => s.t(
+          'Доплата без согласия',
+          'Келісімсіз қосымша төлем',
+          'Extra cost without agreement',
+        ),
       'DEFECT_RETURNED' => s.t(
           'Проблема повторилась',
           'Мәселе қайталанды',
@@ -257,6 +269,9 @@ class _NewCaseState extends State<_NewCase> {
         ? const ['DEFECT_RETURNED']
         : const [
             'QUALITY',
+            'INCOMPLETE_WORK',
+            'UNAGREED_EXTRA_COST',
+            'NO_SHOW',
             'SERVICE_NOT_DELIVERED',
             'DAMAGE',
             'CONDUCT',
@@ -277,7 +292,7 @@ class _NewCaseState extends State<_NewCase> {
                 initialValue: _type,
                 items: [
                   for (final kind in ['COMPLAINT', 'WARRANTY'])
-                    DropdownMenuItem(value: kind, child: Text(_kind(s, kind))),
+                    DropdownMenuItem(value: kind, child: Text(homeServiceCaseKindLabel(s, kind))),
                 ],
                 onChanged: _busy
                     ? null
@@ -300,7 +315,7 @@ class _NewCaseState extends State<_NewCase> {
                 for (final reason in reasons)
                   DropdownMenuItem(
                     value: reason,
-                    child: Text(_reason(s, reason)),
+                    child: Text(homeServiceCaseReasonLabel(s, reason)),
                   ),
               ],
               onChanged: _busy
@@ -364,6 +379,7 @@ class _CaseDetailState extends State<_CaseDetail> {
   String? _lastReply;
   String? _replyKey;
   String? _decision;
+  int _version = 0;
   bool _busy = false;
   bool _failed = false;
 
@@ -398,7 +414,7 @@ class _CaseDetailState extends State<_CaseDetail> {
         _lastReply = null;
         _replyKey = null;
       } else {
-        await widget.api.decide(widget.path, decision, text);
+        await widget.api.decide(widget.path, decision, text, _version);
       }
       if (!mounted) return;
       _text.clear();
@@ -425,6 +441,7 @@ class _CaseDetailState extends State<_CaseDetail> {
           if (!snapshot.hasData) return const LinearProgressIndicator();
           final data = snapshot.data!;
           final item = data['item'] as Map;
+          _version = (item['version'] as num?)?.toInt() ?? 0;
           final closed = item['status'] == 'RESOLVED';
           final replies = (data['messages'] as List).cast<Map>();
           final history = (data['history'] as List).cast<Map>();
@@ -432,13 +449,13 @@ class _CaseDetailState extends State<_CaseDetail> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                _kind(s, item['kind'] as String),
+                homeServiceCaseKindLabel(s, item['kind'] as String),
                 style: theme.textTheme.titleLarge,
               ),
               Text(_caseStatus(s, item['status'] as String)),
               const SizedBox(height: 12),
               Text(
-                _reason(s, item['reason'] as String),
+                homeServiceCaseReasonLabel(s, item['reason'] as String),
                 style: theme.textTheme.titleSmall,
               ),
               Text(item['description'] as String),
@@ -461,7 +478,11 @@ class _CaseDetailState extends State<_CaseDetail> {
                     ListTile(
                       title: Text(_event(s, event['eventType'] as String)),
                       subtitle: Text(
-                        _eventTime(context, event['occurredAt'] as String),
+                        [
+                          if (event['actorRole'] case final String role)
+                            _role(s, role),
+                          _eventTime(context, event['occurredAt'] as String),
+                        ].join(' · '),
                       ),
                     ),
                 ],
@@ -469,17 +490,7 @@ class _CaseDetailState extends State<_CaseDetail> {
               if (closed) ...[
                 const Divider(),
                 Text(
-                  item['decision'] == 'UPHELD'
-                      ? s.t(
-                          'Обращение удовлетворено',
-                          'Өтініш қанағаттандырылды',
-                          'Case upheld',
-                        )
-                      : s.t(
-                          'Обращение отклонено',
-                          'Өтініш қабылданбады',
-                          'Case dismissed',
-                        ),
+                  _decisionLabel(s, item['decision'] as String),
                   style: theme.textTheme.titleSmall,
                 ),
                 Text(item['decisionNote'] as String),
@@ -495,22 +506,15 @@ class _CaseDetailState extends State<_CaseDetail> {
                             : (_) => setState(() => _decision = null),
                         label: Text(s.t('Ответить', 'Жауап беру', 'Reply')),
                       ),
-                      ChoiceChip(
-                        selected: _decision == 'UPHELD',
-                        onSelected: _busy
-                            ? null
-                            : (_) => setState(() => _decision = 'UPHELD'),
-                        label: Text(
-                          s.t('Удовлетворить', 'Қанағаттандыру', 'Uphold'),
+                      for (final decision in _decisions)
+                        ChoiceChip(
+                          key: ValueKey('case-decision-$decision'),
+                          selected: _decision == decision,
+                          onSelected: _busy
+                              ? null
+                              : (_) => setState(() => _decision = decision),
+                          label: Text(_decisionLabel(s, decision)),
                         ),
-                      ),
-                      ChoiceChip(
-                        selected: _decision == 'DISMISSED',
-                        onSelected: _busy
-                            ? null
-                            : (_) => setState(() => _decision = 'DISMISSED'),
-                        label: Text(s.t('Отклонить', 'Қабылдамау', 'Dismiss')),
-                      ),
                     ],
                   ),
                 TextField(
@@ -551,6 +555,23 @@ class _CaseDetailState extends State<_CaseDetail> {
     );
   }
 }
+
+const _decisions = ['UPHELD', 'DISMISSED', 'PARTIAL', 'NO_ACTION'];
+
+String _decisionLabel(RideStrings s, String decision) => switch (decision) {
+      'UPHELD' => s.t(
+          'В пользу клиента',
+          'Клиент пайдасына',
+          'In favour of the customer',
+        ),
+      'DISMISSED' => s.t(
+          'В пользу партнёра',
+          'Серіктес пайдасына',
+          'In favour of the partner',
+        ),
+      'PARTIAL' => s.t('Частичное решение', 'Ішінара шешім', 'Partial decision'),
+      _ => s.t('Без действий', 'Әрекетсіз', 'No action'),
+    };
 
 String _eventTime(BuildContext context, String iso) {
   final value = DateTime.tryParse(iso)?.toLocal();

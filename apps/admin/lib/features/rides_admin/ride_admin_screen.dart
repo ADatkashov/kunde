@@ -12,7 +12,7 @@ import 'package:kunde_auth/auth_repository.dart';
 import '../health/health_admin_screen.dart';
 import '../home_services_admin/home_services_categories_screen.dart';
 import '../home_services_admin/home_services_dashboard_screen.dart';
-import '../home_services_admin/home_services_disputes_screen.dart';
+import '../home_services_admin/home_services_cases_screen.dart';
 import '../home_services_admin/home_services_offers_screen.dart';
 import '../home_services_admin/home_services_orders_screen.dart';
 import '../home_services_admin/home_services_reviews_screen.dart';
@@ -455,11 +455,11 @@ class _RideAdminScreenState extends State<RideAdminScreen> {
           Card(
             child: ListTile(
               leading: const Icon(Icons.report_problem_outlined),
-              title: Text(s.t('Дом и быт: споры', 'Үй және тұрмыс: дауlар',
-                  'Home services disputes')),
+              title: Text(s.t('Дом и быт: обращения', 'Үй және тұрмыс: өтініштер',
+                  'Home services cases')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
-                builder: (_) => HomeServicesDisputesScreen(auth: widget.auth),
+                builder: (_) => HomeServicesCasesScreen(auth: widget.auth),
               )),
             ),
           ),

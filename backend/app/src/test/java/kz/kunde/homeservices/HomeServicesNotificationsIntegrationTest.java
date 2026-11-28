@@ -240,7 +240,7 @@ class HomeServicesNotificationsIntegrationTest {
     }
 
     @Test
-    void estimatesAndDisputesReachTheOtherParticipants() throws Exception {
+    void estimatesAndCasesReachTheOtherParticipants() throws Exception {
         String booking = inProgress(workOrder("notify-order-00000000000002"));
         String estimate = JsonPath.read(body(http.perform(post("/api/v1/executor/home-services/jobs/" + booking + "/estimates").header("Authorization", "Bearer " + executor)
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
@@ -250,16 +250,18 @@ class HomeServicesNotificationsIntegrationTest {
         call("GET", MINE, executor, null).andExpect(jsonPath("$.items[0].kind").value("ESTIMATE_ACCEPTED"));
         call("GET", partnerBase(), owner, null).andExpect(jsonPath("$.items[0].kind").value("ESTIMATE_ACCEPTED"));
 
-        String dispute = JsonPath.read(body(http.perform(post("/api/v1/home-services/bookings/" + booking + "/disputes").header("Authorization", "Bearer " + customer)
+        String dispute = JsonPath.read(body(http.perform(post("/api/v1/home-services/bookings/" + booking + "/cases").header("Authorization", "Bearer " + customer)
                 .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"kind\":\"QUALITY\",\"description\":\"Грязно\"}")).andExpect(status().isCreated())), "$.dispute.id");
+                .content("{\"kind\":\"COMPLAINT\",\"reason\":\"QUALITY\",\"description\":\"Грязно\"}")).andExpect(status().isCreated())), "$.id");
         call("GET", MINE, executor, null).andExpect(jsonPath("$.items[0].kind").value("DISPUTE_OPENED"));
         call("GET", partnerBase(), owner, null).andExpect(jsonPath("$.items[0].kind").value("DISPUTE_OPENED"));
         int customerBefore = JsonPath.read(body(call("GET", MINE, customer, null)), "$.items.length()");
-        call("POST", "/api/v1/partner/partners/" + partnerA + "/home-services/orders/" + booking + "/disputes/" + dispute + "/messages", owner, "{\"body\":\"Проверим\"}").andExpect(status().isOk());
+        http.perform(post("/api/v1/partner/partners/" + partnerA + "/home-services/orders/" + booking + "/cases/" + dispute + "/replies").header("Authorization", "Bearer " + owner)
+                .header("Idempotency-Key", UUID.randomUUID().toString()).contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Проверим\"}")).andExpect(status().isOk());
         call("GET", MINE, customer, null).andExpect(jsonPath("$.items.length()").value(customerBefore + 1)).andExpect(jsonPath("$.items[0].kind").value("DISPUTE_REPLIED"));
-        call("POST", "/api/v1/admin/home-services/orders/" + booking + "/disputes/" + dispute + "/resolution", ops,
-                "{\"resolution\":\"NO_ACTION\",\"note\":\"Не подтверждено\",\"expectedVersion\":0}").andExpect(status().isOk());
+        http.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/admin/home-services/orders/" + booking + "/cases/" + dispute + "/decision")
+                .header("Authorization", "Bearer " + ops).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"decision\":\"NO_ACTION\",\"note\":\"Не подтверждено\",\"expectedVersion\":1}")).andExpect(status().isOk());
         call("GET", MINE, customer, null).andExpect(jsonPath("$.items[0].kind").value("DISPUTE_RESOLVED"));
         call("GET", MINE, executor, null).andExpect(jsonPath("$.items[0].kind").value("DISPUTE_RESOLVED"));
         call("GET", partnerBase(), owner, null).andExpect(jsonPath("$.items[0].kind").value("DISPUTE_RESOLVED"));

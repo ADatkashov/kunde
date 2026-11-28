@@ -245,9 +245,9 @@ class HomeServicesDashboardIntegrationTest {
                 .andExpect(jsonPath("$.services[0].orders").value(3))
                 .andExpect(jsonPath("$.recent.length()").value(3));
 
-        // an open dispute is a problem order and is counted
-        db.update("insert into marketplace.home_service_disputes (id, booking_id, venue_id, opened_by, idempotency_key, kind, description) values (?::uuid, ?::uuid, ?, ?::uuid, ?::uuid, 'QUALITY', 'x')",
-                UUID.randomUUID(), done, venue, executorUser, UUID.randomUUID());
+        // an open support case is a problem order and is counted
+        db.update("insert into support.cases (owner_user_id, category, message, idempotency_key, request_sha256, home_booking_id, home_reason) "
+                + "values (?::uuid, 'HOME_COMPLAINT', 'x', ?, repeat('a', 64), ?::uuid, 'QUALITY')", executorUser, "synthetic-dashboard-case-1", done);
         call("GET", DASH, ops, null).andExpect(jsonPath("$.kpi.openDisputes").value(1)).andExpect(jsonPath("$.kpi.disputesInPeriod").value(1))
                 .andExpect(jsonPath("$.problems[0].reason").value("OPEN_DISPUTE"));
 

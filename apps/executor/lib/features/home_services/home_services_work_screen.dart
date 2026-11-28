@@ -1,7 +1,6 @@
 import 'package:kunde_api/home_service_cases_api.dart';
 import 'package:kunde_ui/home_service_cases_panel.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
-import 'package:kunde_ui/home_service_dispute_panel.dart';
 import 'package:kunde_ui/home_service_estimate_panel.dart';
 import 'package:kunde_ui/home_service_notifications.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
@@ -313,12 +312,6 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
                             key: ValueKey('job-cases-${job['id']}'),
                             api: HomeServiceCasesApi(widget.auth),
                             path: '$_root/jobs/${job['id']}/cases',
-                          ),
-                          HomeServiceDisputePanel(
-                            key: ValueKey('job-disputes-${job['id']}'),
-                            request: widget.auth.authorizedJson,
-                            path: '$_root/jobs/${job['id']}/disputes',
-                            canOpen: false,
                           ),
                           HomeServiceEstimatePanel(
                             key: ValueKey('job-estimates-${job['id']}'),

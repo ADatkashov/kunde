@@ -266,7 +266,7 @@ class HomeServicesVisitApiIntegrationTest {
         String adminCases = "/api/v1/admin/home-services/orders/" + order + "/cases";
         String key = "synthetic-home-case-001";
         String complaint = """
-                {"kind":"COMPLAINT","reason":"QUALITY","description":"Synthetic issue"}
+                {"kind":"COMPLAINT","reason":"OTHER","description":"Synthetic issue"}
                 """;
         String warranty = """
                 {"kind":"WARRANTY","reason":"DEFECT_RETURNED","description":"Synthetic warranty request"}
@@ -304,7 +304,7 @@ class HomeServicesVisitApiIntegrationTest {
         String admin = com.nimbusds.jwt.SignedJWT.parse(staff).getJWTClaimsSet().getSubject();
         db.update("insert into identity.admin_grants (user_id, permission, reason) values (?::uuid, 'HOME_SERVICES_OPERATIONS', 'synthetic')", admin);
         var decision = put(adminCases + "/" + id + "/decision").header("Authorization", "Bearer " + staff)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"UPHELD\",\"note\":\"Synthetic decision\"}");
+                .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"UPHELD\",\"note\":\"Synthetic decision\",\"expectedVersion\":2}");
         http.perform(decision).andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("UPHELD"));
         http.perform(decision).andExpect(status().isOk());
         replyCase(customerCases + "/" + id + "/replies", customer, "synthetic-customer-reply-01", "Late reply")

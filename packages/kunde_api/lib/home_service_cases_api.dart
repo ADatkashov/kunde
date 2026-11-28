@@ -58,11 +58,20 @@ class HomeServiceCasesApi {
     }
   }
 
-  Future<void> decide(String path, String decision, String note) async {
+  Future<void> decide(
+    String path,
+    String decision,
+    String note,
+    int expectedVersion,
+  ) async {
     await _auth!.authorizedJson(
       'PUT',
       '$path/decision',
-      body: {'decision': decision, 'note': note},
+      body: {
+        'decision': decision,
+        'note': note,
+        'expectedVersion': expectedVersion,
+      },
     );
   }
 }
