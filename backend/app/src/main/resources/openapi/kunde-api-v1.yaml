@@ -1600,6 +1600,34 @@ paths:
           description: BOOKING_NOT_CANCELLABLE (already cancelled, completed or started).
         '200':
           description: Cancelled; free until the appointment starts.
+  /home-services/bookings/{id}/location:
+    put:
+      operationId: confirmMissingHomeServiceLocation
+      description: Confirm the service location of an unassigned upcoming order without coordinates for a venue with an active service zone.
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [expectedVersion, latitude, longitude]
+              properties:
+                expectedVersion: { type: integer, minimum: 0 }
+                latitude: { type: number, minimum: -90, maximum: 90 }
+                longitude: { type: number, minimum: -180, maximum: 180 }
+      responses:
+        '200':
+          description: Updated visit status. The order time and price are preserved.
+        '404':
+          description: No Home Services order owned by the caller.
+        '409':
+          description: The order or its version no longer permits confirmation.
+        '422':
+          description: The point is outside the service area.
   /home-services/photos/availability:
     get:
       operationId: getHomeServicePhotosAvailability

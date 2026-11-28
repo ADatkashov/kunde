@@ -4,9 +4,11 @@
 
 DEV на `ae67668ad86fcd8deb1aa49f3710cb1222685e01` (PR #306). V77–V80 применены. Readiness и расширенный HTTP smoke прошли. [Release workflow на том же SHA](https://github.com/ADatkashov/kunde/actions/runs/46132079845).
 
-**Продолжить H11 в [draft PR #307](https://github.com/ADatkashov/kunde/pull/307).** V81 и приватные API фото заказа для Consumer, активного Executor, Partner и scoped Admin проверены на PostgreSQL 16. Локальный тест SeaweedFS подтвердил закрытый доступ, signed URL и удаление. API галереи офферов и фото отзывов проверяет отдельную модерацию и видимость исходного оффера или отзыва. Подключены Flutter-экраны четырёх ролей. Перед merge подтвердить Required CI Gate на текущем HEAD, прежние и новые widget/golden тесты. Приёмка реальной камеры и галереи Android входит в отдельный H3. Команды проверки и маршруты в README модуля. Cloudflare R2 DEV/PROD — BLOCKED до доступа к приватному бакету и проверки. После H11 продолжить H10 DEV-приёмку и H7 по аудиту.
+**Следующий продуктовый срез — H7.** Сверить существующие `support.cases`, `SupportCaseService` и `SupportCaseDirectory` в `backend/services/support`. Добавить привязку спора и гарантийного обращения к Home Services booking без междоменной записи в чужие таблицы. Использовать проверку владельца и текущего назначения из H10, приватный фотоконтур H11 и scoped Admin. Начать с V82 и транзакционного теста владельца, участников и чужого заказа. Денежные поля и статус завершённого заказа не меняются при решении обращения.
 
-**Открытая приёмка H10:** отдельный разрешённый синтетический Executor, временный `HOME_SERVICES_OPERATIONS`, изоляция между городами, сценарий гонки и уточнение точки для исторических заказов. Основной контур отказа, переназначения и переноса прошёл CI в PR #304–306.
+**H11.** [PR #307](https://github.com/ADatkashov/kunde/pull/307) смержен в main `5b7b1c461c4385542517e494597bf2ed20d97202`. Required CI Gate, PostgreSQL 16, локальный SeaweedFS, Flutter-анализ и тесты прошли. R2 DEV/PROD — BLOCKED до доступа к приватному бакету. Нативная камера и галерея остаются частью H3.
+
+**H10 DEV — BLOCKED по синтетическим ролям.** Локальная HTTP-приёмка прошла. Положительный прогон на Render требует [подготовки тестовых ролей и временного гранта Admin](docs/product/home-services-dev-acceptance.md).
 
 Владельцу: подключить «Required CI Gate» к branch protection по [инструкции](docs/engineering-foundation/branch-protection-required-ci-gate.md) (старые required checks пока не отключать). Проверка: `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`; `cd backend && ./gradlew :services:homeservices:test :app:test --tests 'kz.kunde.homeservices.*'`; `cd apps/executor && flutter test test/features/home_services`.
 

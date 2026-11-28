@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:kunde_auth/auth_repository.dart';
 import 'package:flutter/material.dart';
 
 import 'package:kunde_ui/ride_strings.dart';
@@ -12,6 +13,7 @@ class HomeServiceVisitCard extends StatefulWidget {
   const HomeServiceVisitCard({
     required this.load,
     this.decideReschedule,
+    this.confirmLocation,
     this.every = const Duration(seconds: 15),
     super.key,
   });
@@ -19,6 +21,7 @@ class HomeServiceVisitCard extends StatefulWidget {
   final Future<Map<String, dynamic>> Function() load;
   final Duration every;
   final Future<void> Function(int version, bool accepted)? decideReschedule;
+  final Future<void> Function(int version)? confirmLocation;
 
   @override
   State<HomeServiceVisitCard> createState() => _HomeServiceVisitCardState();
@@ -57,14 +60,21 @@ class _HomeServiceVisitCardState extends State<HomeServiceVisitCard> {
     }
   }
 
-  Future<void> _decide(int version, bool accepted, RideStrings strings) async {
+  Future<void> _save(
+      Future<void> Function() submit, RideStrings strings) async {
     setState(() => _saving = true);
     try {
-      await widget.decideReschedule!(version, accepted);
-    } catch (_) {
+      await submit();
+    } catch (error) {
       if (mounted) {
+        final message = error is IdentityApiError && error.code == 'OUT_OF_ZONE'
+            ? strings.t(
+                'Точка вне зоны обслуживания',
+                'Нүкте қызмет көрсету аймағынан тыс',
+                'The location is outside the service area')
+            : strings.error;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(strings.error)),
+          SnackBar(content: Text(message)),
         );
       }
     } finally {
@@ -84,6 +94,7 @@ class _HomeServiceVisitCardState extends State<HomeServiceVisitCard> {
     final stage = visit['stage'] as String?;
     final eta = visit['etaMinutes'] as int?;
     final proposal = visit['reschedule'] as Map<String, dynamic>?;
+    final locationVersion = visit['locationVersion'] as int?;
     final (IconData icon, String text) = switch ((status, stage)) {
       ('CONFIRMED', _) when visit['assigned'] == false => (
           Icons.person_search_outlined,
@@ -142,6 +153,29 @@ class _HomeServiceVisitCardState extends State<HomeServiceVisitCard> {
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: Column(
             children: [
+              if (locationVersion != null && widget.confirmLocation != null)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.location_on_outlined),
+                  title: Text(s.t(
+                    'Уточните точку, чтобы назначить мастера',
+                    'Шеберді тағайындау үшін орынды нақтылаңыз',
+                    'Confirm the location before a master is assigned',
+                  )),
+                  subtitle: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      key: const ValueKey('confirm-service-location'),
+                      onPressed: _saving
+                          ? null
+                          : () => _save(
+                              () => widget.confirmLocation!(locationVersion),
+                              s),
+                      child: Text(s.t('Выбрать на карте', 'Картадан таңдау',
+                          'Pick on the map')),
+                    ),
+                  ),
+                ),
               if (proposal != null && widget.decideReschedule != null) ...[
                 ListTile(
                   contentPadding: EdgeInsets.zero,
@@ -158,14 +192,20 @@ class _HomeServiceVisitCardState extends State<HomeServiceVisitCard> {
                     OutlinedButton(
                       onPressed: _saving
                           ? null
-                          : () => _decide(proposal['version'] as int, false, s),
+                          : () => _save(
+                              () => widget.decideReschedule!(
+                                  proposal['version'] as int, false),
+                              s),
                       child: Text(s.t('Оставить текущее время',
                           'Қазіргі уақытты қалдыру', 'Keep current time')),
                     ),
                     FilledButton(
                       onPressed: _saving
                           ? null
-                          : () => _decide(proposal['version'] as int, true, s),
+                          : () => _save(
+                              () => widget.decideReschedule!(
+                                  proposal['version'] as int, true),
+                              s),
                       child: Text(s.t('Подтвердить перенос',
                           'Ауыстыруды растау', 'Confirm change')),
                     ),

@@ -1,3 +1,5 @@
+import 'package:kunde_maps/kunde_maps.dart';
+import 'package:kunde_ui/ride_strings.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
@@ -75,6 +77,31 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
     } on BookingException catch (error) {
       if (!mounted || _booking != null) return;
       setState(() => _error = bkL10n(context).bkError(error.failure));
+    }
+  }
+
+  Future<void> _confirmServiceLocation(int version) async {
+    final s = RideStrings(context);
+    final maps = KundeMaps.forContext(context);
+    try {
+      final location = await maps.pick(
+        context,
+        title:
+            s.t('Адрес на карте', 'Картадағы мекенжай', 'Address on the map'),
+      );
+      if (location == null || !mounted) return;
+      await widget.services.auth.authorizedJson(
+        'PUT',
+        'home-services/bookings/${widget.bookingId}/location',
+        body: {
+          'expectedVersion': version,
+          'latitude': location.point.lat,
+          'longitude': location.point.lon,
+        },
+      );
+      if (mounted) await _load();
+    } finally {
+      maps.close();
     }
   }
 
@@ -224,6 +251,7 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                               b.status == 'IN_PROGRESS'))
                         HomeServiceVisitCard(
                           key: ValueKey('visit-${b.id}-${b.status}'),
+                          confirmLocation: _confirmServiceLocation,
                           decideReschedule: (version, accepted) async {
                             await widget.services.auth.authorizedJson(
                               'POST',
