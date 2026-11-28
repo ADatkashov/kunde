@@ -321,6 +321,36 @@ class HomeServicesDisputesIntegrationTest {
     }
 
     @Test
+    void queueFiltersAndEventsForTheNotificationCentre() throws Exception {
+        String booking = completed(assignedOrder("disputes-order-0000000000007"));
+        String warranty = JsonPath.read(body(open(customer, booking, UUID.randomUUID().toString(), "WARRANTY", "Течёт кран 100%").andExpect(status().isCreated())), "$.dispute.id");
+        open(customer, booking, UUID.randomUUID().toString(), "QUALITY", "Грязно").andExpect(status().isCreated());
+        // Demo venues have no city yet (cities start empty); the filter works on whatever placement the order scope carried.
+        String city = UUID.randomUUID().toString();
+        db.update("update marketplace.home_service_disputes set city_id = ?::uuid where booking_id = ?::uuid", city, booking);
+
+        String queue = "/api/v1/admin/home-services/disputes";
+        call("GET", queue, ops, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
+        call("GET", queue + "?kind=WARRANTY", ops, null).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(warranty));
+        call("GET", queue + "?city=" + city, ops, null).andExpect(jsonPath("$.length()").value(2));
+        call("GET", queue + "?city=" + UUID.randomUUID(), ops, null).andExpect(jsonPath("$.length()").value(0));
+        call("GET", queue + "?q=" + booking, ops, null).andExpect(jsonPath("$.length()").value(2));
+        call("GET", queue + "?q=100%", ops, null).andExpect(jsonPath("$.length()").value(1));
+        call("GET", queue + "?q=%", ops, null).andExpect(jsonPath("$.length()").value(1));
+        call("GET", queue + "?from=2999-01-01T00:00:00Z", ops, null).andExpect(jsonPath("$.length()").value(0));
+        call("GET", queue + "?to=2999-01-01T00:00:00Z", ops, null).andExpect(jsonPath("$.length()").value(2));
+        call("GET", queue + "?kind=BOGUS", ops, null).andExpect(status().isBadRequest());
+
+        call("POST", partnerPath(partnerA, booking) + "/" + warranty + "/messages", owner, "{\"body\":\"Приедем\"}").andExpect(status().isOk());
+        call("POST", adminPath(booking) + "/" + warranty + "/resolution", ops,
+                "{\"resolution\":\"PARTIAL\",\"note\":\"Согласовано\",\"expectedVersion\":0}").andExpect(status().isOk());
+        assertThat(db.queryForList("select event_type from platform.outbox_events where aggregate_id = ?::uuid order by occurred_at, event_id", String.class, warranty))
+                .containsExactlyInAnyOrder("kunde.home_service_dispute.opened", "kunde.home_service_dispute.replied", "kunde.home_service_dispute.resolved");
+        assertThat(db.queryForObject("select payload::text from platform.outbox_events where aggregate_id = ?::uuid and event_type like '%opened'", String.class, warranty))
+                .doesNotContain("кран");
+    }
+
+    @Test
     void disabledProductHidesDisputes() throws Exception {
         String booking = completed(assignedOrder("disputes-order-0000000000006"));
         toggles.set(UUID.fromString(executorUser), FeatureToggles.Feature.HOME_SERVICES, false, "synthetic switch-off", null);

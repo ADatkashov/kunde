@@ -9,6 +9,8 @@ import kz.kunde.booking.BookingService.HomePhotoScope;
 import kz.kunde.homeservices.HomeServiceBookingPhotos.Actor;
 import kz.kunde.homeservices.HomeServiceBookingPhotos.Role;
 import kz.kunde.platform.ApiException;
+import kz.kunde.platform.events.DomainEvent;
+import kz.kunde.platform.events.OutboxWriter;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -42,10 +44,12 @@ class HomeServiceDisputes {
 
     private final JdbcTemplate db;
     private final HomeServiceBookingPhotos scopes;
+    private final OutboxWriter outbox;
 
-    HomeServiceDisputes(JdbcTemplate db, HomeServiceBookingPhotos scopes) {
+    HomeServiceDisputes(JdbcTemplate db, HomeServiceBookingPhotos scopes, OutboxWriter outbox) {
         this.db = db;
         this.scopes = scopes;
+        this.outbox = outbox;
     }
 
     @Transactional
@@ -79,10 +83,11 @@ class HomeServiceDisputes {
         }
         UUID id = UUID.randomUUID();
         db.update("""
-                insert into marketplace.home_service_disputes (id, booking_id, venue_id, partner_id, opened_by, idempotency_key, kind, description)
-                values (?, ?, ?, ?, ?, ?, ?, ?)
-                """, id, booking, scope.venueId(), scope.partnerId(), actor.user(), idempotencyKey, kind.name(), text);
+                insert into marketplace.home_service_disputes (id, booking_id, venue_id, partner_id, city_id, opened_by, idempotency_key, kind, description)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, booking, scope.venueId(), scope.partnerId(), scope.cityId(), actor.user(), idempotencyKey, kind.name(), text);
         event(id, actor, "OPENED");
+        publish("opened", id, booking, scope, kind.name(), actor);
         return new Created(detail(id, actor, scope), true);
     }
 
@@ -93,14 +98,37 @@ class HomeServiceDisputes {
                 MAPPER, booking);
     }
 
-    /** Admin queue: summaries only, no customer contacts. Opened first, oldest first. */
+    /** Admin queue (platform-wide grant only): summaries without contacts. Open first, oldest first. */
     @Transactional(readOnly = true)
-    List<Dispute> queue(String status, int limit, int offset) {
+    List<Dispute> queue(String status, String kind, UUID city, OffsetDateTime from, OffsetDateTime to, String text, int limit, int offset) {
         var args = new ArrayList<Object>();
-        String where = "";
+        var where = new StringBuilder("where true");
         if (status != null) {
-            where = "where status = ?";
+            where.append(" and status = ?");
             args.add(status);
+        }
+        if (kind != null) {
+            where.append(" and kind = ?");
+            args.add(kind);
+        }
+        if (city != null) {
+            where.append(" and city_id = ?");
+            args.add(city);
+        }
+        if (from != null) {
+            where.append(" and created_at >= ?");
+            args.add(from);
+        }
+        if (to != null) {
+            where.append(" and created_at < ?");
+            args.add(to);
+        }
+        if (text != null && !text.isBlank()) {
+            String needle = text.strip();
+            where.append(" and (booking_id::text = ? or id::text = ? or description ilike ? escape '\\')");
+            args.add(needle);
+            args.add(needle);
+            args.add("%" + needle.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%");
         }
         args.add(limit);
         args.add(offset);
@@ -126,6 +154,7 @@ class HomeServiceDisputes {
                 dispute, actor.user(), actor.role().name(), text);
         db.update("update marketplace.home_service_disputes set updated_at = now() where id = ?", dispute);
         event(dispute, actor, "MESSAGE");
+        publish("replied", dispute, booking, scope, null, actor);
         return detail(dispute, actor, scope, booking);
     }
 
@@ -153,6 +182,7 @@ class HomeServiceDisputes {
                 where id = ?
                 """, resolution.name(), text, actor.user(), dispute);
         event(dispute, actor, "RESOLVED");
+        publish("resolved", dispute, booking, scope, null, actor);
         return detail(dispute, actor, scope, booking);
     }
 
@@ -189,6 +219,19 @@ class HomeServiceDisputes {
         var history = db.query("select actor_role, action, occurred_at from marketplace.home_service_dispute_events where dispute_id = ? order by id",
                 (rs, n) -> new Event(rs.getString(1), rs.getString(2), rs.getObject(3, OffsetDateTime.class)), dispute);
         return new Detail(found, messages, history);
+    }
+
+    /** Past-tense facts for the future notification centre (H5). Ids and enums only, no free text or contacts. */
+    private void publish(String fact, UUID dispute, UUID booking, HomePhotoScope scope, String kind, Actor actor) {
+        var payload = new java.util.LinkedHashMap<String, Object>();
+        payload.put("disputeId", dispute);
+        payload.put("bookingId", booking);
+        payload.put("actorRole", actor.role().name());
+        if (kind != null) {
+            payload.put("kind", kind);
+        }
+        outbox.append(new DomainEvent("kunde.home_service_dispute." + fact, 1, "homeservices", "HOME_SERVICE_DISPUTE", dispute,
+                null, null, null, scope.cityId(), payload));
     }
 
     private void event(UUID dispute, Actor actor, String action) {
