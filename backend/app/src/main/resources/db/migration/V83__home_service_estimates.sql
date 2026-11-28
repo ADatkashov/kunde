@@ -5,7 +5,6 @@ CREATE TABLE marketplace.home_service_estimates (
     booking_id uuid NOT NULL,
     venue_id uuid NOT NULL,
     partner_id uuid,
-    city_id uuid,
     proposed_by uuid NOT NULL,
     idempotency_key uuid NOT NULL,
     request_sha256 bytea NOT NULL CHECK (octet_length(request_sha256) = 32),

@@ -99,9 +99,9 @@ class HomeServicesAdminDashboardController {
                 from marketplace.home_service_reviews r join marketplace.booking_venues v on v.id = r.venue_id
                 where r.status = 'PUBLISHED' and r.created_at >= ? and r.created_at < ? and (?::uuid is null or v.city_id = ?::uuid)
                 """, a);
-        long openDisputes = db.queryForObject("select count(*) from marketplace.home_service_disputes where status = 'OPEN' and (?::uuid is null or city_id = ?::uuid)",
+        long openDisputes = db.queryForObject("select count(*) from marketplace.home_service_disputes d join marketplace.booking_venues v on v.id = d.venue_id where d.status = 'OPEN' and (?::uuid is null or v.city_id = ?::uuid)",
                 Long.class, city, city);
-        long disputes = db.queryForObject("select count(*) from marketplace.home_service_disputes where created_at >= ? and created_at < ? and (?::uuid is null or city_id = ?::uuid)",
+        long disputes = db.queryForObject("select count(*) from marketplace.home_service_disputes d join marketplace.booking_venues v on v.id = d.venue_id where d.created_at >= ? and d.created_at < ? and (?::uuid is null or v.city_id = ?::uuid)",
                 Long.class, a);
         Double assign = db.queryForObject("""
                 select (avg(extract(epoch from (first_assignment - created_at))) / 60)::float8 from (
@@ -124,7 +124,8 @@ class HomeServicesAdminDashboardController {
         var problems = db.query("""
                 select b.id, b.booking_number, 'OPEN_DISPUTE' as reason, d.created_at as since
                 from marketplace.home_service_disputes d join transactions.bookings b on b.id = d.booking_id
-                where d.status = 'OPEN' and (?::uuid is null or d.city_id = ?::uuid)
+                     join marketplace.booking_venues dv on dv.id = d.venue_id
+                where d.status = 'OPEN' and (?::uuid is null or dv.city_id = ?::uuid)
                 union all
                 select b.id, b.booking_number, 'UNASSIGNED_SOON', b.starts_at
                 from transactions.bookings b join marketplace.booking_venues v on v.id = b.venue_id

@@ -108,9 +108,9 @@ class HomeServiceEstimates {
         UUID id = UUID.randomUUID();
         db.update("""
                 insert into marketplace.home_service_estimates
-                    (id, booking_id, venue_id, partner_id, city_id, proposed_by, idempotency_key, request_sha256, sequence, kind, reason, total_minor)
-                values (?, ?, ?, ?, ?, ?, ?, ?, (select coalesce(max(sequence), 0) + 1 from marketplace.home_service_estimates where booking_id = ?), ?, ?, ?)
-                """, id, booking, scope.venueId(), scope.partnerId(), scope.cityId(), actor.user(), key, hash, booking, kind.name(), why, total);
+                    (id, booking_id, venue_id, partner_id, proposed_by, idempotency_key, request_sha256, sequence, kind, reason, total_minor)
+                values (?, ?, ?, ?, ?, ?, ?, (select coalesce(max(sequence), 0) + 1 from marketplace.home_service_estimates where booking_id = ?), ?, ?, ?)
+                """, id, booking, scope.venueId(), scope.partnerId(), actor.user(), key, hash, booking, kind.name(), why, total);
         int position = 1;
         for (ItemInput item : clean) {
             db.update("insert into marketplace.home_service_estimate_items (estimate_id, position, title, quantity, unit_price_minor, line_total_minor) values (?, ?, ?, ?, ?, ?)",
