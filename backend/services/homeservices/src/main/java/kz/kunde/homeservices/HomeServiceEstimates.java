@@ -45,11 +45,13 @@ class HomeServiceEstimates {
     private final JdbcTemplate db;
     private final HomeServiceBookingPhotos scopes;
     private final OutboxWriter outbox;
+    private final HomeServiceNotifications notifications;
 
-    HomeServiceEstimates(JdbcTemplate db, HomeServiceBookingPhotos scopes, OutboxWriter outbox) {
+    HomeServiceEstimates(JdbcTemplate db, HomeServiceBookingPhotos scopes, OutboxWriter outbox, HomeServiceNotifications notifications) {
         this.db = db;
         this.scopes = scopes;
         this.outbox = outbox;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -118,6 +120,7 @@ class HomeServiceEstimates {
         }
         event(id, actor, "PROPOSED");
         publish("proposed", id, booking, scope, actor);
+        notifications.toCustomer(booking, "ESTIMATE_PROPOSED", id);
         return new Created(overview(scope, booking), true);
     }
 
@@ -137,6 +140,7 @@ class HomeServiceEstimates {
         db.update("update marketplace.home_service_estimates set status = 'WITHDRAWN', decided_by = ?, decided_at = now(), updated_at = now(), version = version + 1 where id = ?",
                 actor.user(), estimate);
         event(estimate, actor, "WITHDRAWN");
+        notifications.toCustomer(booking, "ESTIMATE_WITHDRAWN", estimate);
         return overview(scope, booking);
     }
 
@@ -168,6 +172,8 @@ class HomeServiceEstimates {
                 wanted, actor.user(), text == null || text.isEmpty() ? null : text, estimate);
         event(estimate, actor, wanted);
         publish(accept ? "accepted" : "rejected", estimate, booking, scope, actor);
+        notifications.toExecutor(booking, accept ? "ESTIMATE_ACCEPTED" : "ESTIMATE_REJECTED", estimate);
+        notifications.toPartner(booking, accept ? "ESTIMATE_ACCEPTED" : "ESTIMATE_REJECTED", estimate);
         return overview(scope, booking);
     }
 

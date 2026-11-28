@@ -2549,6 +2549,85 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HomeServicesDashboard'
+  /home-services/notifications:
+    get:
+      operationId: listHomeServiceNotifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        '200':
+          description: Notifications of the caller, newest first, with the unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServiceNotificationPage'
+  /home-services/notifications/read-all:
+    post:
+      operationId: readAllHomeServiceNotifications
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Marked as read.
+        '404':
+          description: Not the caller's notification.
+  /home-services/notifications/{id}/read:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readHomeServiceNotification
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Marked as read.
+        '404':
+          description: Not the caller's notification.
+  /partner/partners/{partnerId}/home-services/notifications:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartnerHomeServiceNotifications
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        '200':
+          description: Notifications of the caller, newest first, with the unread count.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServiceNotificationPage'
+  /partner/partners/{partnerId}/home-services/notifications/read-all:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readAllPartnerHomeServiceNotifications
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Marked as read.
+        '404':
+          description: Not the caller's notification.
+  /partner/partners/{partnerId}/home-services/notifications/{id}/read:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: readPartnerHomeServiceNotification
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Marked as read.
+        '404':
+          description: Not the caller's notification.
 components:
   parameters:
     RideId:
@@ -2594,6 +2673,25 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
   schemas:
+    HomeServiceNotificationPage:
+      type: object
+      required: [items, unread]
+      properties:
+        unread: { type: integer, format: int64 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, kind, bookingId, createdAt, read]
+            properties:
+              id: { type: string, format: uuid }
+              kind:
+                type: string
+                enum: [DISPUTE_OPENED, DISPUTE_REPLIED, DISPUTE_RESOLVED, ESTIMATE_PROPOSED, ESTIMATE_ACCEPTED, ESTIMATE_REJECTED, ESTIMATE_WITHDRAWN, VISIT_EN_ROUTE, VISIT_ARRIVED, WORK_STARTED, ORDER_COMPLETED, ASSIGNMENT_DECLINED]
+              bookingId: { type: string, format: uuid }
+              subjectId: { type: string, format: uuid, nullable: true }
+              createdAt: { type: string, format: date-time }
+              read: { type: boolean }
     HomeServicesDashboard:
       type: object
       required: [from, to, kpi, days, services, recent, problems]

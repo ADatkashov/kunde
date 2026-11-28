@@ -74,15 +74,17 @@ public class HomeServicesVisitController {
     private final HomeServiceEta eta;
     private final HomeServiceReschedules reschedules;
     private final HomeServicePricing pricing;
+    private final HomeServiceNotifications notifications;
 
     public HomeServicesVisitController(JdbcTemplate db, FeatureToggles toggles, BookingService bookings, HomeServiceEta eta,
-            HomeServiceReschedules reschedules, HomeServicePricing pricing) {
+            HomeServiceReschedules reschedules, HomeServicePricing pricing, HomeServiceNotifications notifications) {
         this.db = db;
         this.toggles = toggles;
         this.bookings = bookings;
         this.eta = eta;
         this.reschedules = reschedules;
         this.pricing = pricing;
+        this.notifications = notifications;
     }
 
     private UUID user(Jwt principal) {
@@ -184,12 +186,16 @@ public class HomeServicesVisitController {
                     insert into marketplace.home_service_visits (booking_id, stage, eta_minutes) values (?, 'EN_ROUTE', ?)
                     on conflict (booking_id) do update set eta_minutes = excluded.eta_minutes, updated_at = now()
                     """, id, minutes);
+            if (current == null) { // the ETA refresh is not a new event
+                notifications.toCustomer(id, "VISIT_EN_ROUTE", null);
+            }
         } else {
             if (!"EN_ROUTE".equals(current)) {
                 throw stateInvalid();
             }
             db.update("update marketplace.home_service_visits set stage = 'ARRIVED', eta_minutes = 0, arrived_at = now(), updated_at = now() "
                     + "where booking_id = ?", id);
+            notifications.toCustomer(id, "VISIT_ARRIVED", null);
         }
         return ok(visit(id));
     }
@@ -204,6 +210,7 @@ public class HomeServicesVisitController {
             throw stateInvalid();
         }
         setStatus(id, "IN_PROGRESS", user);
+        notifications.toCustomer(id, "WORK_STARTED", null);
         return ok(visit(id));
     }
 
@@ -218,6 +225,8 @@ public class HomeServicesVisitController {
                 throw stateInvalid();
             }
             setStatus(id, "COMPLETED", user);
+            notifications.toCustomer(id, "ORDER_COMPLETED", null);
+            notifications.toPartner(id, "ORDER_COMPLETED", null);
         }
         return ok(visit(id));
     }
@@ -250,6 +259,7 @@ public class HomeServicesVisitController {
         bookings.changeHomeAssignment(id, null, "");
         db.update("delete from marketplace.home_service_visits where booking_id = ?", id);
         bookings.assignmentEvent(id, request.expectedVersion(), "CONFIRMED", "EXECUTOR", actor, reason, master, null);
+        notifications.toPartner(id, "ASSIGNMENT_DECLINED", null);
         return ResponseEntity.noContent().build();
     }
 

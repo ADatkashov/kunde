@@ -1,6 +1,7 @@
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_dispute_panel.dart';
 import 'package:kunde_ui/home_service_estimate_panel.dart';
+import 'package:kunde_ui/home_service_notifications.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
 import 'package:flutter/material.dart';
@@ -205,6 +206,10 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
         title: Text(s.t('Дом и быт: мои заказы',
             'Үй және тұрмыс: тапсырыстарым', 'Home services: my jobs')),
         actions: [
+          HomeServiceNotificationsButton(
+            request: widget.auth.authorizedJson,
+            path: 'home-services/notifications',
+          ),
           IconButton(
             key: const ValueKey('open-rating'),
             tooltip: s.t('Мой рейтинг', 'Менің рейтингім', 'My rating'),
