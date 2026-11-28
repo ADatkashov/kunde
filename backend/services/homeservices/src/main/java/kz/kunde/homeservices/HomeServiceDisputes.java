@@ -45,11 +45,13 @@ class HomeServiceDisputes {
     private final JdbcTemplate db;
     private final HomeServiceBookingPhotos scopes;
     private final OutboxWriter outbox;
+    private final HomeServiceNotifications notifications;
 
-    HomeServiceDisputes(JdbcTemplate db, HomeServiceBookingPhotos scopes, OutboxWriter outbox) {
+    HomeServiceDisputes(JdbcTemplate db, HomeServiceBookingPhotos scopes, OutboxWriter outbox, HomeServiceNotifications notifications) {
         this.db = db;
         this.scopes = scopes;
         this.outbox = outbox;
+        this.notifications = notifications;
     }
 
     @Transactional
@@ -88,6 +90,8 @@ class HomeServiceDisputes {
                 """, id, booking, scope.venueId(), scope.partnerId(), actor.user(), idempotencyKey, kind.name(), text);
         event(id, actor, "OPENED");
         publish("opened", id, booking, scope, kind.name(), actor);
+        notifications.toPartner(booking, "DISPUTE_OPENED", id);
+        notifications.toExecutor(booking, "DISPUTE_OPENED", id);
         return new Created(detail(id, actor, scope), true);
     }
 
@@ -155,6 +159,15 @@ class HomeServiceDisputes {
         db.update("update marketplace.home_service_disputes set updated_at = now() where id = ?", dispute);
         event(dispute, actor, "MESSAGE");
         publish("replied", dispute, booking, scope, null, actor);
+        if (actor.role() != Role.CUSTOMER) {
+            notifications.toCustomer(booking, "DISPUTE_REPLIED", dispute);
+        }
+        if (actor.role() != Role.PARTNER) {
+            notifications.toPartner(booking, "DISPUTE_REPLIED", dispute);
+        }
+        if (actor.role() != Role.EXECUTOR) {
+            notifications.toExecutor(booking, "DISPUTE_REPLIED", dispute);
+        }
         return detail(dispute, actor, scope, booking);
     }
 
@@ -183,6 +196,9 @@ class HomeServiceDisputes {
                 """, resolution.name(), text, actor.user(), dispute);
         event(dispute, actor, "RESOLVED");
         publish("resolved", dispute, booking, scope, null, actor);
+        notifications.toCustomer(booking, "DISPUTE_RESOLVED", dispute);
+        notifications.toPartner(booking, "DISPUTE_RESOLVED", dispute);
+        notifications.toExecutor(booking, "DISPUTE_RESOLVED", dispute);
         return detail(dispute, actor, scope, booking);
     }
 
