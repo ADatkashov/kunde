@@ -131,10 +131,15 @@ class HomeServicesDisputesController {
     @GetMapping("/api/v1/admin/home-services/disputes")
     @PreAuthorize(ADMIN_ACCESS)
     ResponseEntity<List<Dispute>> adminQueue(@AuthenticationPrincipal Jwt principal, @RequestParam(required = false) @Pattern(regexp = "OPEN|RESOLVED") String status,
+            @RequestParam(required = false) @Pattern(regexp = "QUALITY|NO_SHOW|INCOMPLETE_WORK|UNAGREED_EXTRA_COST|WARRANTY|OTHER") String kind,
+            @RequestParam(required = false) UUID city,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.OffsetDateTime from,
+            @RequestParam(required = false) @org.springframework.format.annotation.DateTimeFormat(iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.OffsetDateTime to,
+            @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(defaultValue = "30") @Min(1) @Max(100) int limit, @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int offset) {
         UUID admin = user(principal);
         admins.require(admin, AdminGrants.Permission.HOME_SERVICES_OPERATIONS);
-        return ok(disputes.queue(status, limit, offset));
+        return ok(disputes.queue(status, kind, city, from, to, q, limit, offset));
     }
 
     @GetMapping(ADMIN)

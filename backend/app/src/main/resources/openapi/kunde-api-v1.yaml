@@ -2399,11 +2399,16 @@ paths:
         - bearerAuth: []
       parameters:
         - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, RESOLVED] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [QUALITY, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, WARRANTY, OTHER] } }
+        - { name: city, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: q, in: query, required: false, description: Order or dispute ID, or text in the description., schema: { type: string, maxLength: 100 } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
         - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
       responses:
         '200':
-          description: Dispute summaries, open first.
+          description: Dispute summaries (platform-wide grant only), open first.
           content:
             application/json:
               schema:
