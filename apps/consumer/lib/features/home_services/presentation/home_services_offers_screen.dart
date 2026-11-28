@@ -1,3 +1,4 @@
+import 'package:kunde_ui/home_service_notifications.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
@@ -234,6 +235,10 @@ class _HomeServicesOffersScreenState extends State<HomeServicesOffersScreen> {
                   'Надёжные мастера и услуги для вашего дома',
                   'Үйіңізге сенімді шеберлер мен қызметтер',
                   'Trusted pros and services for your home',
+                ),
+                trailing: HomeServiceNotificationsButton(
+                  request: widget.services.auth.authorizedJson,
+                  path: 'home-services/notifications',
                 ),
               ),
               Expanded(
