@@ -233,6 +233,15 @@ public class BookingService {
         return lockHomePhotoScope(id, "for update of b for share of v");
     }
 
+    public record PhotoVenue(UUID partner, UUID city) {}
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PhotoVenue lockHomePhotoVenue(UUID venue) {
+        return db.query("select partner_id, city_id from marketplace.booking_venues where id = ? and category = 'CLEANING' for share",
+                (rs, n) -> new PhotoVenue(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)), venue)
+                .stream().findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "VENUE_NOT_FOUND", "Venue not found"));
+    }
+
     private HomePhotoScope lockHomePhotoScope(UUID id, String access, UUID... subject) {
         var args = new ArrayList<UUID>();
         args.add(id);

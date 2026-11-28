@@ -1600,6 +1600,509 @@ paths:
           description: BOOKING_NOT_CANCELLABLE (already cancelled, completed or started).
         '200':
           description: Cancelled; free until the appointment starts.
+  /home-services/photos/availability:
+    get:
+      operationId: getHomeServicePhotosAvailability
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo storage is enabled for Home Services.
+        '404':
+          description: Photo storage is disabled.
+  /home-services/bookings/{bookingId}/photos:
+    parameters:
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listConsumerBookingPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+    post:
+      operationId: uploadConsumerBookingPhoto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Stored or previously uploaded photo metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhoto'
+        '409':
+          description: Photo quota exceeded, key already used, or order stage disallows this photo.
+        '413':
+          description: The image exceeds 8 MiB or the decoded pixel limit.
+        '415':
+          description: The image type is unsupported.
+        '503':
+          description: The private object store is temporarily unavailable.
+  /home-services/bookings/{bookingId}/photos/{photoId}:
+    parameters:
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getConsumerBookingPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+    delete:
+      operationId: deleteConsumerBookingPhoto
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo is removed from the gallery.
+  /executor/home-services/jobs/{bookingId}/photos:
+    parameters:
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listExecutorBookingPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+    post:
+      operationId: uploadExecutorBookingPhoto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+        - name: purpose
+          in: query
+          required: true
+          schema: { type: string, enum: [BEFORE, AFTER, EXTRA] }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Stored or previously uploaded photo metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhoto'
+        '409':
+          description: Photo quota exceeded, key already used, or order stage disallows this photo.
+        '413':
+          description: The image exceeds 8 MiB or the decoded pixel limit.
+        '415':
+          description: The image type is unsupported.
+        '503':
+          description: The private object store is temporarily unavailable.
+  /executor/home-services/jobs/{bookingId}/photos/{photoId}:
+    parameters:
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getExecutorBookingPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+    delete:
+      operationId: deleteExecutorBookingPhoto
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo is removed from the gallery.
+  /partner/partners/{partnerId}/home-services/orders/{bookingId}/photos:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartnerBookingPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+  /partner/partners/{partnerId}/home-services/orders/{bookingId}/photos/{photoId}:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPartnerBookingPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+  /admin/home-services/orders/{bookingId}/photos:
+    parameters:
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAdminBookingPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+  /admin/home-services/orders/{bookingId}/photos/{photoId}:
+    parameters:
+      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdminBookingPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+  /home-services/offers/{id}/photos:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPublishedOfferPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+  /home-services/offers/{id}/photos/{photoId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPublishedOfferPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+  /home-services/reviews/{id}/photos:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPublishedReviewPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+  /home-services/reviews/{id}/photos/{photoId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPublishedReviewPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+  /home-services/my-reviews/{id}/photos:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listOwnedReviewPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+    post:
+      operationId: uploadOwnedReviewPhoto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Stored or previously uploaded photo metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhoto'
+        '409':
+          description: Photo quota exceeded, key already used, or order stage disallows this photo.
+        '413':
+          description: The image exceeds 8 MiB or the decoded pixel limit.
+        '415':
+          description: The image type is unsupported.
+        '503':
+          description: The private object store is temporarily unavailable.
+  /home-services/my-reviews/{id}/photos/{photoId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getOwnedReviewPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+    delete:
+      operationId: deleteOwnedReviewPhoto
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo is removed from the gallery.
+  /partner/partners/{partnerId}/home-services/offers/{id}/photos:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartnerOfferPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+    post:
+      operationId: uploadPartnerOfferPhoto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          image/jpeg:
+            schema: { type: string, format: binary }
+          image/png:
+            schema: { type: string, format: binary }
+      responses:
+        '200':
+          description: Stored or previously uploaded photo metadata.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhoto'
+        '409':
+          description: Photo quota exceeded, key already used, or order stage disallows this photo.
+        '413':
+          description: The image exceeds 8 MiB or the decoded pixel limit.
+        '415':
+          description: The image type is unsupported.
+        '503':
+          description: The private object store is temporarily unavailable.
+  /partner/partners/{partnerId}/home-services/offers/{id}/photos/{photoId}:
+    parameters:
+      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPartnerOfferPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+    delete:
+      operationId: deletePartnerOfferPhoto
+      security:
+        - bearerAuth: []
+      responses:
+        '204':
+          description: Photo is removed from the gallery.
+  /admin/home-services/offers/{id}/photos:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAdminOfferPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+  /admin/home-services/offers/{id}/photos/{photoId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdminOfferPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+  /admin/home-services/offers/{id}/photos/{photoId}/moderation:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: moderateAdminOfferPhoto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: decision
+          in: query
+          required: true
+          schema: { type: string, enum: [PUBLISHED, HIDDEN] }
+      responses:
+        '204':
+          description: Moderation decision was recorded.
+  /admin/home-services/reviews/{id}/photos:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAdminReviewPhotos
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Photo metadata visible to the authenticated caller.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServicePhoto' }
+  /admin/home-services/reviews/{id}/photos/{photoId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdminReviewPhotoUrl
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Short-lived signed URL for the visible photo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicePhotoUrl'
+  /admin/home-services/reviews/{id}/photos/{photoId}/moderation:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: photoId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: moderateAdminReviewPhoto
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: decision
+          in: query
+          required: true
+          schema: { type: string, enum: [PUBLISHED, HIDDEN] }
+      responses:
+        '204':
+          description: Moderation decision was recorded.
+
 components:
   parameters:
     RideId:
@@ -1645,6 +2148,24 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
   schemas:
+    HomeServicePhoto:
+      type: object
+      required: [id, purpose, contentType, byteSize, width, height, createdAt, moderation]
+      properties:
+        id: { type: string, format: uuid }
+        purpose: { type: string, enum: [PROBLEM, BEFORE, AFTER, EXTRA, GALLERY, REVIEW] }
+        contentType: { type: string, enum: [image/jpeg, image/png] }
+        byteSize: { type: integer, minimum: 1, maximum: 8388608 }
+        width: { type: integer, minimum: 1, maximum: 6000 }
+        height: { type: integer, minimum: 1, maximum: 6000 }
+        createdAt: { type: string, format: date-time }
+        moderation: { type: string, enum: [PRIVATE, PENDING, PUBLISHED, HIDDEN] }
+    HomeServicePhotoUrl:
+      type: object
+      required: [url, expiresInSeconds]
+      properties:
+        url: { type: string, format: uri }
+        expiresInSeconds: { type: integer, const: 180 }
     DeliveryPoint:
       type: object
       required: [latitude, longitude]

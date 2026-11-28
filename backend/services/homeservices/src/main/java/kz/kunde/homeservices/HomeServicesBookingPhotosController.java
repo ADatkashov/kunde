@@ -4,17 +4,18 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
+import java.util.function.Supplier;
 import kz.kunde.homeservices.HomeServiceBookingPhotos.Actor;
-import kz.kunde.homeservices.HomeServiceBookingPhotos.Photo;
-import kz.kunde.homeservices.HomeServiceBookingPhotos.Purpose;
-import kz.kunde.homeservices.HomeServiceBookingPhotos.ReadUrl;
+import kz.kunde.homeservices.HomeServicePhotos.Photo;
+import kz.kunde.homeservices.HomeServicePhotos.Purpose;
+import kz.kunde.homeservices.HomeServicePhotos.ReadUrl;
 import kz.kunde.homeservices.HomeServiceBookingPhotos.Role;
+import kz.kunde.homeservices.HomeServicePhotos.Access;
 import kz.kunde.platform.ApiException;
 import kz.kunde.platform.FeatureToggles;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -39,12 +40,21 @@ class HomeServicesBookingPhotosController {
     private static final String ADMIN_ACCESS = "@adminAccessPolicy.allowed(authentication)";
     private static final String PARTNER_ACCESS = "@partnerAccessPolicy.allowed(authentication)";
 
-    private final HomeServiceBookingPhotos photos;
+    private final HomeServiceBookingPhotos bookingPhotos;
+    private final HomeServicePhotos photos;
     private final FeatureToggles toggles;
 
-    HomeServicesBookingPhotosController(HomeServiceBookingPhotos photos, FeatureToggles toggles) {
+    HomeServicesBookingPhotosController(HomeServiceBookingPhotos bookingPhotos, HomeServicePhotos photos, FeatureToggles toggles) {
+        this.bookingPhotos = bookingPhotos;
         this.photos = photos;
         this.toggles = toggles;
+    }
+
+    @GetMapping("/api/v1/home-services/photos/availability")
+    @PreAuthorize(CONSUMER_ACCESS)
+    ResponseEntity<Void> availability(@AuthenticationPrincipal Jwt principal) {
+        user(principal);
+        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
     @PostMapping(path = CUSTOMER, consumes = {"image/jpeg", "image/png"})
@@ -59,7 +69,7 @@ class HomeServicesBookingPhotosController {
     ResponseEntity<Photo> uploadReport(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId,
             @RequestParam Purpose purpose, @RequestHeader("Idempotency-Key") UUID idempotencyKey, HttpServletRequest request)
             throws IOException {
-        if (purpose == Purpose.PROBLEM) {
+        if (purpose == Purpose.PROBLEM || purpose == Purpose.GALLERY || purpose == Purpose.REVIEW) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "PHOTO_PURPOSE_INVALID", "Select BEFORE, AFTER or EXTRA");
         }
         return upload(new Actor(user(principal), Role.EXECUTOR, null), bookingId, purpose, idempotencyKey, request);
@@ -68,14 +78,14 @@ class HomeServicesBookingPhotosController {
     @GetMapping(CUSTOMER)
     @PreAuthorize(CONSUMER_ACCESS)
     ResponseEntity<List<Photo>> customerList(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId) {
-        return ok(photos.list(new Actor(user(principal), Role.CUSTOMER, null), bookingId));
+        return ok(photos.list(access(new Actor(user(principal), Role.CUSTOMER, null), bookingId)));
     }
 
     @GetMapping(CUSTOMER + "/{photoId}")
     @PreAuthorize(CONSUMER_ACCESS)
     ResponseEntity<ReadUrl> customerRead(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId,
             @PathVariable UUID photoId) {
-        return ok(photos.read(new Actor(user(principal), Role.CUSTOMER, null), bookingId, photoId));
+        return ok(photos.read(access(new Actor(user(principal), Role.CUSTOMER, null), bookingId), photoId));
     }
 
     @DeleteMapping(CUSTOMER + "/{photoId}")
@@ -87,14 +97,14 @@ class HomeServicesBookingPhotosController {
     @GetMapping(EXECUTOR)
     @PreAuthorize(CONSUMER_ACCESS)
     ResponseEntity<List<Photo>> executorList(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId) {
-        return ok(photos.list(new Actor(user(principal), Role.EXECUTOR, null), bookingId));
+        return ok(photos.list(access(new Actor(user(principal), Role.EXECUTOR, null), bookingId)));
     }
 
     @GetMapping(EXECUTOR + "/{photoId}")
     @PreAuthorize(CONSUMER_ACCESS)
     ResponseEntity<ReadUrl> executorRead(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId,
             @PathVariable UUID photoId) {
-        return ok(photos.read(new Actor(user(principal), Role.EXECUTOR, null), bookingId, photoId));
+        return ok(photos.read(access(new Actor(user(principal), Role.EXECUTOR, null), bookingId), photoId));
     }
 
     @DeleteMapping(EXECUTOR + "/{photoId}")
@@ -107,54 +117,45 @@ class HomeServicesBookingPhotosController {
     @PreAuthorize(PARTNER_ACCESS)
     ResponseEntity<List<Photo>> partnerList(@AuthenticationPrincipal Jwt principal, @PathVariable UUID partnerId,
             @PathVariable UUID bookingId) {
-        return ok(photos.list(new Actor(user(principal), Role.PARTNER, partnerId), bookingId));
+        return ok(photos.list(access(new Actor(user(principal), Role.PARTNER, partnerId), bookingId)));
     }
 
     @GetMapping(PARTNER + "/{photoId}")
     @PreAuthorize(PARTNER_ACCESS)
     ResponseEntity<ReadUrl> partnerRead(@AuthenticationPrincipal Jwt principal, @PathVariable UUID partnerId,
             @PathVariable UUID bookingId, @PathVariable UUID photoId) {
-        return ok(photos.read(new Actor(user(principal), Role.PARTNER, partnerId), bookingId, photoId));
+        return ok(photos.read(access(new Actor(user(principal), Role.PARTNER, partnerId), bookingId), photoId));
     }
 
     @GetMapping(ADMIN)
     @PreAuthorize(ADMIN_ACCESS)
     ResponseEntity<List<Photo>> adminList(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId) {
-        return ok(photos.list(new Actor(user(principal), Role.ADMIN, null), bookingId));
+        return ok(photos.list(access(new Actor(user(principal), Role.ADMIN, null), bookingId)));
     }
 
     @GetMapping(ADMIN + "/{photoId}")
     @PreAuthorize(ADMIN_ACCESS)
     ResponseEntity<ReadUrl> adminRead(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId,
             @PathVariable UUID photoId) {
-        return ok(photos.read(new Actor(user(principal), Role.ADMIN, null), bookingId, photoId));
+        return ok(photos.read(access(new Actor(user(principal), Role.ADMIN, null), bookingId), photoId));
     }
 
     private ResponseEntity<Photo> upload(Actor actor, UUID booking, Purpose purpose, UUID idempotencyKey,
             HttpServletRequest request) throws IOException {
-        photos.requireAccess(actor, booking);
-        if (request.getContentLengthLong() > HomeServicePhotoNormalizer.MAX_BYTES) {
-            throw new ApiException(HttpStatus.CONTENT_TOO_LARGE, "PHOTO_TOO_LARGE", "The photo exceeds the size limit");
-        }
-        MediaType mediaType = MediaType.parseMediaType(request.getContentType());
-        var input = HomeServicePhotoNormalizer.normalize(request.getInputStream(), mediaType.getType() + "/" + mediaType.getSubtype());
-        return ok(photos.upload(actor, booking, purpose, idempotencyKey, input));
+        return ok(HomeServicePhotoRequests.upload(photos, access(actor, booking), purpose, idempotencyKey, request));
     }
 
     private ResponseEntity<Void> delete(Actor actor, UUID booking, UUID photoId) {
-        photos.delete(actor, booking, photoId);
+        photos.delete(access(actor, booking), photoId);
         return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
     }
 
+    private Supplier<Access> access(Actor actor, UUID booking) {
+        return () -> bookingPhotos.authorize(actor, booking);
+    }
+
     private UUID user(Jwt principal) {
-        if (!toggles.enabled(FeatureToggles.Feature.HOME_SERVICES)) {
-            throw new ApiException(HttpStatus.NOT_FOUND, "HOME_SERVICES_DISABLED", "Home Services is unavailable");
-        }
-        try {
-            return UUID.fromString(principal.getSubject());
-        } catch (IllegalArgumentException | NullPointerException invalid) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "FORBIDDEN", "Access is not allowed");
-        }
+        return HomeServicePhotoRequests.actor(principal, toggles);
     }
 
     private static <T> ResponseEntity<T> ok(T body) {

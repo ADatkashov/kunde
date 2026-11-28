@@ -197,6 +197,60 @@ class HomeServicesVisitApiIntegrationTest {
         call("GET", partnerPath, owner, null).andExpect(status().isOk());
     }
 
+    @Test
+    void galleryAndReviewPhotosRequireIndependentModerationAndSubjectAccess() throws Exception {
+        String booking = confirmedBooking();
+        String offer = db.queryForObject("""
+                insert into marketplace.home_service_offers (service_id, definition_code, pricing_model, status)
+                select ?::uuid, code, 'FIXED', 'PUBLISHED' from marketplace.home_service_definitions order by code limit 1
+                returning id::text
+                """, String.class, service);
+        db.update("update transactions.bookings set status = 'COMPLETED' where id = ?::uuid", booking);
+        String review = JsonPath.read(body(call("POST", "/api/v1/home-services/bookings/" + booking + "/review",
+                customer, "{\"rating\":5}").andExpect(status().isCreated())), "$.id");
+        var image = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image);
+        byte[] bytes = image.toByteArray();
+
+        String partnerGallery = "/api/v1/partner/partners/" + partnerA + "/home-services/offers/" + offer + "/photos";
+        String otherGallery = "/api/v1/partner/partners/" + partnerB + "/home-services/offers/" + offer + "/photos";
+        String catalogue = "/api/v1/home-services/offers/" + offer + "/photos";
+        uploadPhoto(otherGallery, stranger, bytes).andExpect(status().isNotFound());
+        String galleryPhoto = JsonPath.read(body(uploadPhoto(partnerGallery, owner, bytes).andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation").value("PENDING"))), "$.id");
+        call("GET", catalogue, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        call("GET", catalogue + "/" + galleryPhoto, customer, null).andExpect(status().isNotFound());
+        String galleryDecision = "/api/v1/admin/home-services/offers/" + offer + "/photos/" + galleryPhoto + "/moderation";
+        decidePhoto(galleryDecision, "PUBLISHED").andExpect(status().isNoContent());
+        call("GET", catalogue, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(galleryPhoto));
+        decidePhoto(galleryDecision, "HIDDEN").andExpect(status().isNoContent());
+        call("GET", catalogue + "/" + galleryPhoto, customer, null).andExpect(status().isNotFound());
+
+        String ownReview = "/api/v1/home-services/my-reviews/" + review + "/photos";
+        String publicReview = "/api/v1/home-services/reviews/" + review + "/photos";
+        uploadPhoto(ownReview, stranger, bytes).andExpect(status().isNotFound());
+        String reviewPhoto = JsonPath.read(body(uploadPhoto(ownReview, customer, bytes).andExpect(status().isOk())), "$.id");
+        String reviewDecision = "/api/v1/admin/home-services/reviews/" + review + "/photos/" + reviewPhoto + "/moderation";
+        decidePhoto(reviewDecision, "PUBLISHED").andExpect(status().isForbidden());
+        String adminId = com.nimbusds.jwt.SignedJWT.parse(staff).getJWTClaimsSet().getSubject();
+        db.update("insert into identity.admin_grants (user_id, permission, reason) values (?::uuid, 'HOME_SERVICES_OPERATIONS', 'synthetic')", adminId);
+        decidePhoto(reviewDecision, "PUBLISHED").andExpect(status().isNoContent());
+        call("GET", publicReview, stranger, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(reviewPhoto));
+        db.update("update marketplace.home_service_reviews set status = 'HIDDEN' where id = ?::uuid", review);
+        call("GET", publicReview + "/" + reviewPhoto, stranger, null).andExpect(status().isNotFound());
+        http.perform(delete(ownReview + "/" + reviewPhoto).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isNoContent());
+    }
+
+    private ResultActions uploadPhoto(String path, String actor, byte[] bytes) throws Exception {
+        return http.perform(post(path).servletPath(path).contentType("image/png").content(bytes)
+                .header("Authorization", "Bearer " + actor).header("Idempotency-Key", UUID.randomUUID().toString()));
+    }
+
+    private ResultActions decidePhoto(String path, String decision) throws Exception {
+        return http.perform(put(path).param("decision", decision).header("Authorization", "Bearer " + staff));
+    }
+
     private ResultActions uploadReport(String path, String purpose, byte[] bytes) throws Exception {
         return http.perform(post(path).servletPath(path).param("purpose", purpose).contentType("image/png").content(bytes)
                 .header("Authorization", "Bearer " + executor).header("Idempotency-Key", UUID.randomUUID().toString()));
