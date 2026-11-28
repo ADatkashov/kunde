@@ -1,5 +1,6 @@
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_dispute_panel.dart';
+import 'package:kunde_ui/home_service_estimate_panel.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
 import 'package:flutter/material.dart';
@@ -284,6 +285,14 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
                             request: widget.auth.authorizedJson,
                             path: '$_root/jobs/${job['id']}/disputes',
                             canOpen: false,
+                          ),
+                          HomeServiceEstimatePanel(
+                            key: ValueKey('job-estimates-${job['id']}'),
+                            request: widget.auth.authorizedJson,
+                            path: '$_root/jobs/${job['id']}/estimates',
+                            role: EstimateRole.executor,
+                            canPropose: job['status'] == 'IN_PROGRESS' ||
+                                job['stage'] == 'ARRIVED',
                           ),
                           if (HomeServicesWorkScreen.nextAction(
                                   '${job['status']}',

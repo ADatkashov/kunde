@@ -276,6 +276,14 @@ class _FakeBackend {
       keys[key] = record['id'] as String;
       return _json(record, 201);
     }
+    if (path.startsWith('home-services/bookings/') &&
+        path.endsWith('/disputes')) {
+      return _json([]);
+    }
+    if (path.startsWith('home-services/bookings/') &&
+        path.endsWith('/estimates')) {
+      return _json({'summary': null, 'estimates': []});
+    }
     if (path == 'booking/bookings') return _json(bookings);
     if (path.startsWith('booking/bookings/') && path.endsWith('/cancel')) {
       final b = bookings.firstWhere((b) => b['id'] == path.split('/')[2]);
