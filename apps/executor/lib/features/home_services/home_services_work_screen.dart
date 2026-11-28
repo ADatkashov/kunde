@@ -1,4 +1,5 @@
 import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_dispute_panel.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
 import 'package:flutter/material.dart';
@@ -277,6 +278,12 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
                                 : job['stage'] == 'ARRIVED'
                                     ? const {'BEFORE'}
                                     : const {},
+                          ),
+                          HomeServiceDisputePanel(
+                            key: ValueKey('job-disputes-${job['id']}'),
+                            request: widget.auth.authorizedJson,
+                            path: '$_root/jobs/${job['id']}/disputes',
+                            canOpen: false,
                           ),
                           if (HomeServicesWorkScreen.nextAction(
                                   '${job['status']}',
