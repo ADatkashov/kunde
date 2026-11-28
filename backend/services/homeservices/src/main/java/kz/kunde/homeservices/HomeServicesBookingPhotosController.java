@@ -3,6 +3,7 @@ package kz.kunde.homeservices;
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import kz.kunde.homeservices.HomeServiceBookingPhotos.Actor;
@@ -52,9 +53,9 @@ class HomeServicesBookingPhotosController {
 
     @GetMapping("/api/v1/home-services/photos/availability")
     @PreAuthorize(CONSUMER_ACCESS)
-    ResponseEntity<Void> availability(@AuthenticationPrincipal Jwt principal) {
+    ResponseEntity<Map<String, Boolean>> availability(@AuthenticationPrincipal Jwt principal) {
         user(principal);
-        return ResponseEntity.noContent().cacheControl(CacheControl.noStore()).build();
+        return ok(Map.of("enabled", true));
     }
 
     @PostMapping(path = CUSTOMER, consumes = {"image/jpeg", "image/png"})
@@ -142,7 +143,7 @@ class HomeServicesBookingPhotosController {
 
     private ResponseEntity<Photo> upload(Actor actor, UUID booking, Purpose purpose, UUID idempotencyKey,
             HttpServletRequest request) throws IOException {
-        return ok(HomeServicePhotoRequests.upload(photos, access(actor, booking), purpose, idempotencyKey, request));
+        return ok(HomeServicePhotoControllerSupport.upload(photos, access(actor, booking), purpose, idempotencyKey, request));
     }
 
     private ResponseEntity<Void> delete(Actor actor, UUID booking, UUID photoId) {
@@ -155,7 +156,7 @@ class HomeServicesBookingPhotosController {
     }
 
     private UUID user(Jwt principal) {
-        return HomeServicePhotoRequests.actor(principal, toggles);
+        return HomeServicePhotoControllerSupport.actor(principal, toggles);
     }
 
     private static <T> ResponseEntity<T> ok(T body) {

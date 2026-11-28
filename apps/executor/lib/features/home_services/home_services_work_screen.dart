@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -264,6 +267,15 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
                               style: Theme.of(context).textTheme.titleMedium),
                           Text('${job['addressText'] ?? ''}'),
                           Text('${job['startsAt']}'.replaceFirst('T', ' ')),
+                          HomeServicePhotoPanel(
+                            key: ValueKey('job-photos-${job['id']}'),
+                            api: HomeServicePhotosApi(widget.auth),
+                            path: '$_root/jobs/${job['id']}/photos',
+                            executor: true,
+                            purposes: job['status'] == 'IN_PROGRESS'
+                                ? const {'AFTER', 'EXTRA'}
+                                : job['stage'] == 'ARRIVED' ? const {'BEFORE'} : const {},
+                          ),
                           if (HomeServicesWorkScreen.nextAction(
                                   '${job['status']}',
                                   job['stage'] as String?) !=

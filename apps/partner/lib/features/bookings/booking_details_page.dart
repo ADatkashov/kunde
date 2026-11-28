@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 import 'package:kunde_ui/home_service_reschedule_dialog.dart';
 
@@ -137,6 +140,12 @@ class _Body extends StatelessWidget {
                 color: context.colors.primary, fontWeight: FontWeight.w700)),
       ),
       const SizedBox(height: Gap.lg),
+      if (booking.category == 'CLEANING')
+        HomeServicePhotoPanel(
+          key: ValueKey('partner-order-photos-${booking.id}'),
+          api: HomeServicePhotosApi.partner(store.ops.api),
+          path: 'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/photos',
+        ),
       Card(
         child: Padding(
           padding: const EdgeInsets.all(Gap.lg),

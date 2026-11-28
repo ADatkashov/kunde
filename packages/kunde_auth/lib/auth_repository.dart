@@ -8,6 +8,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:kunde_session/kunde_session.dart';
 
+import 'image_upload_request.dart';
+
 class SessionExpired implements Exception {}
 
 class IdentityUnavailable implements Exception {}
@@ -585,6 +587,19 @@ class AuthRepository extends ChangeNotifier {
   }) =>
       _requestJson(method, path, body, expected, headers);
 
+  /// Upload a bounded image to the authenticated API, with progress as chunks are sent.
+  Future<dynamic> authorizedImage(
+    String path, {
+    required List<int> bytes,
+    required String contentType,
+    required String idempotencyKey,
+    required void Function(double) onProgress,
+  }) =>
+      _requestJson('POST', path, null, const {200}, {
+        'Content-Type': contentType,
+        'Idempotency-Key': idempotencyKey,
+      }, (uri) => ImageUploadRequest(uri, bytes, onProgress));
+
   Future<Map<String, dynamic>> _request(
     String method, [
     Map<String, dynamic>? body,
@@ -597,6 +612,7 @@ class AuthRepository extends ChangeNotifier {
     Map<String, dynamic>? body,
     Set<int> expected = const {200},
     Map<String, String>? extraHeaders,
+    http.BaseRequest Function(Uri)? buildRequest,
   ]) async {
     final target = apiBase.resolve(path);
     // The bearer token belongs to this API only: never send it to another origin or outside the API path.
@@ -606,13 +622,13 @@ class AuthRepository extends ChangeNotifier {
       throw ArgumentError.value(path, 'path', 'Not an API path');
     }
     final access = await accessToken();
-    final request = http.Request(method, target);
+    final request = buildRequest?.call(target) ?? http.Request(method, target);
     request.headers.addAll({
       'Authorization': 'Bearer $access',
       'Accept': 'application/json',
     });
     if (extraHeaders != null) request.headers.addAll(extraHeaders);
-    if (body != null) {
+    if (body != null && request is http.Request) {
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode(body);
     }

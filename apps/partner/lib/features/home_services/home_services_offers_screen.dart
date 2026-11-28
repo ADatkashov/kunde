@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/error_text.dart';
@@ -183,6 +186,12 @@ class _HomeServicesOffersScreenState extends State<HomeServicesOffersScreen> {
                           Text('${offer['definitionCode']} · '
                               '${offer['pricingModel']} · '
                               '${_status(locale, '${offer['status']}')}'),
+                          HomeServicePhotoPanel(
+                            key: ValueKey('partner-gallery-${offer['id']}'),
+                            api: HomeServicePhotosApi.partner(widget.api),
+                            path: '$_root/${offer['id']}/photos',
+                            purposes: widget.canManage ? const {'GALLERY'} : const {},
+                          ),
                           if ('${offer['status']}' == 'REJECTED' &&
                               offer['statusReason'] != null)
                             Text('${offer['statusReason']}'),

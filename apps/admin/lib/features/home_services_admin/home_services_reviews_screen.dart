@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:kunde_auth/auth_repository.dart';
@@ -184,6 +187,12 @@ class _ReviewsTabState extends State<_ReviewsTab> {
                 padding: const EdgeInsets.only(top: 6),
                 child: Text('${r['comment']}'),
               ),
+            HomeServicePhotoPanel(
+              key: ValueKey('moderate-review-photo-${r['id']}'),
+              api: HomeServicePhotosApi(widget.auth),
+              path: 'admin/home-services/reviews/${r['id']}/photos',
+              moderator: true,
+            ),
             if (open > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

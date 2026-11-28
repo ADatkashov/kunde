@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import '../../home_services/presentation/home_service_reviews.dart';
 import '../../home_services/presentation/home_service_visit_card.dart';
 import 'dart:async';
@@ -18,12 +21,14 @@ class BookingDetailScreen extends StatefulWidget {
       required this.bookingId,
       this.initial,
       this.justBooked = false,
+      this.initialPhotos = const [],
       super.key});
 
   final BookingServices services;
   final String bookingId;
   final BookingRecord? initial;
   final bool justBooked;
+  final List<HomeServicePhotoDraft> initialPhotos;
 
   @override
   State<BookingDetailScreen> createState() => _BookingDetailScreenState();
@@ -235,6 +240,15 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                                   .authorizedJson('GET',
                                       'home-services/bookings/${b.id}/visit'))
                               as Map<String, dynamic>,
+                        ),
+                      if (b.isCleaning)
+                        HomeServicePhotoPanel(
+                          key: ValueKey('photos-${b.id}'),
+                          api: HomeServicePhotosApi(widget.services.auth),
+                          path: 'home-services/bookings/${b.id}/photos',
+                          initial: widget.initialPhotos,
+                          purposes: b.status == 'PENDING' || b.status == 'CONFIRMED'
+                              ? const {'PROBLEM'} : const {},
                         ),
                       if (b.isCleaning && b.status == 'COMPLETED')
                         HomeServiceReviewCard(

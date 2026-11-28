@@ -78,7 +78,7 @@ class HomeServicesCatalogPhotosController {
     @PreAuthorize(CONSUMER_ACCESS)
     ResponseEntity<Photo> uploadReviewPhoto(@AuthenticationPrincipal Jwt principal, @PathVariable UUID id,
             @RequestHeader("Idempotency-Key") UUID key, HttpServletRequest request) throws IOException {
-        return ok(HomeServicePhotoRequests.upload(photos, access(principal, "reviews", id, Viewer.AUTHOR, null), Purpose.REVIEW, key, request));
+        return ok(HomeServicePhotoControllerSupport.upload(photos, access(principal, "reviews", id, Viewer.AUTHOR, null), Purpose.REVIEW, key, request));
     }
 
     @DeleteMapping(AUTHOR + "/{photoId}")
@@ -105,7 +105,7 @@ class HomeServicesCatalogPhotosController {
     @PreAuthorize(PARTNER_ACCESS)
     ResponseEntity<Photo> uploadGalleryPhoto(@AuthenticationPrincipal Jwt principal, @PathVariable UUID partnerId, @PathVariable UUID id,
             @RequestHeader("Idempotency-Key") UUID key, HttpServletRequest request) throws IOException {
-        return ok(HomeServicePhotoRequests.upload(photos, access(principal, "offers", id, Viewer.PARTNER_WRITE, partnerId), Purpose.GALLERY, key, request));
+        return ok(HomeServicePhotoControllerSupport.upload(photos, access(principal, "offers", id, Viewer.PARTNER_WRITE, partnerId), Purpose.GALLERY, key, request));
     }
 
     @DeleteMapping(PARTNER + "/{photoId}")
@@ -138,7 +138,7 @@ class HomeServicesCatalogPhotosController {
     }
 
     private Supplier<Access> access(Jwt principal, String subject, UUID id, Viewer viewer, UUID partner) {
-        UUID actor = HomeServicePhotoRequests.actor(principal, toggles);
+        UUID actor = HomeServicePhotoControllerSupport.actor(principal, toggles);
         return "offers".equals(subject) ? () -> catalog.offer(actor, id, viewer, partner) : () -> catalog.review(actor, id, viewer);
     }
 
