@@ -162,7 +162,7 @@ class SupportCasesConsolidationMigrationIntegrationTest {
                 .containsExactly("Первое", "Ответ партнёра");
         assertThat(db.queryForList("select actor_role from support.case_messages where case_id = ? order by created_at, id", String.class, open))
                 .containsExactly("CUSTOMER", "PARTNER");
-        assertThat(db.queryForList("select actor_user_id from support.case_messages where case_id = ? order by id", UUID.class, open)).containsExactly(customer, staff);
+        assertThat(db.queryForList("select actor_user_id from support.case_messages where case_id = ? order by created_at", UUID.class, open)).containsExactly(customer, staff);
         assertThat(db.queryForList("select message from support.case_messages where case_id = ?", String.class, existingQuality)).containsExactly("Сообщение из дубля");
 
         // the audit trail keeps actor, role and order; a folded dispute does not add a second CREATED
