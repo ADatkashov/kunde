@@ -2533,6 +2533,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HomeServiceEstimateOverview'
+  /admin/home-services/dashboard:
+    get:
+      operationId: adminHomeServicesDashboard
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: city, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: KPIs of cleaning orders created in the period (Almaty time); platform-wide grant only. Platform revenue is not reported.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HomeServicesDashboard'
 components:
   parameters:
     RideId:
@@ -2578,6 +2594,71 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
   schemas:
+    HomeServicesDashboard:
+      type: object
+      required: [from, to, kpi, days, services, recent, problems]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        city: { type: string, format: uuid, nullable: true }
+        kpi:
+          type: object
+          required: [partners, masters, newOrders, activeOrders, completedOrders, cancelledOrders, gmvMinor, ratingCount, openDisputes, disputesInPeriod]
+          properties:
+            partners: { type: integer, format: int64 }
+            masters: { type: integer, format: int64 }
+            newOrders: { type: integer, format: int64 }
+            activeOrders: { type: integer, format: int64 }
+            completedOrders: { type: integer, format: int64 }
+            cancelledOrders: { type: integer, format: int64 }
+            averageCheckMinor: { type: integer, format: int64, nullable: true }
+            gmvMinor: { type: integer, format: int64 }
+            averageRating: { type: number, nullable: true }
+            ratingCount: { type: integer, format: int64 }
+            openDisputes: { type: integer, format: int64 }
+            disputesInPeriod: { type: integer, format: int64 }
+            averageAssignMinutes: { type: number, nullable: true }
+            averageArrivalMinutes: { type: number, nullable: true, description: Not recorded after completion; always null. }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, created, cancelled]
+            properties:
+              date: { type: string, format: date }
+              created: { type: integer, format: int64 }
+              cancelled: { type: integer, format: int64 }
+        services:
+          type: array
+          items:
+            type: object
+            required: [name, orders]
+            properties:
+              name: { type: string }
+              orders: { type: integer, format: int64 }
+        recent:
+          type: array
+          items:
+            type: object
+            required: [id, bookingNumber, serviceName, venueName, status, priceMinor, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              bookingNumber: { type: string }
+              serviceName: { type: string }
+              venueName: { type: string }
+              status: { type: string }
+              priceMinor: { type: integer, format: int64 }
+              createdAt: { type: string, format: date-time }
+        problems:
+          type: array
+          items:
+            type: object
+            required: [bookingId, bookingNumber, reason, since]
+            properties:
+              bookingId: { type: string, format: uuid }
+              bookingNumber: { type: string }
+              reason: { type: string, enum: [OPEN_DISPUTE, UNASSIGNED_SOON] }
+              since: { type: string, format: date-time }
     HomeServiceEstimateOverview:
       type: object
       required: [summary, estimates]
