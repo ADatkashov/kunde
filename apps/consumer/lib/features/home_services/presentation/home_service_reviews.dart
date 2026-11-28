@@ -172,7 +172,8 @@ class _HomeServiceReviewsScreenState extends State<HomeServiceReviewsScreen> {
           ),
         const SizedBox(height: 8),
         for (final r in _items)
-          _ReviewTile(review: r, photos: _photos, photosAvailable: _photosAvailable),
+          _ReviewTile(
+              review: r, photos: _photos, photosAvailable: _photosAvailable),
         if (_failed)
           TextButton(onPressed: _load, child: Text(s.retry))
         else if (_items.length < _total)

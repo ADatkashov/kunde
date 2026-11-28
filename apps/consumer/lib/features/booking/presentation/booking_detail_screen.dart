@@ -247,8 +247,10 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                           api: HomeServicePhotosApi(widget.services.auth),
                           path: 'home-services/bookings/${b.id}/photos',
                           initial: widget.initialPhotos,
-                          purposes: b.status == 'PENDING' || b.status == 'CONFIRMED'
-                              ? const {'PROBLEM'} : const {},
+                          purposes:
+                              b.status == 'PENDING' || b.status == 'CONFIRMED'
+                                  ? const {'PROBLEM'}
+                                  : const {},
                         ),
                       if (b.isCleaning && b.status == 'COMPLETED')
                         HomeServiceReviewCard(

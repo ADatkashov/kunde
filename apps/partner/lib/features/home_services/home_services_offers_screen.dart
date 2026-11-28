@@ -190,7 +190,8 @@ class _HomeServicesOffersScreenState extends State<HomeServicesOffersScreen> {
                             key: ValueKey('partner-gallery-${offer['id']}'),
                             api: HomeServicePhotosApi.partner(widget.api),
                             path: '$_root/${offer['id']}/photos',
-                            purposes: widget.canManage ? const {'GALLERY'} : const {},
+                            purposes:
+                                widget.canManage ? const {'GALLERY'} : const {},
                           ),
                           if ('${offer['status']}' == 'REJECTED' &&
                               offer['statusReason'] != null)

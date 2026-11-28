@@ -559,7 +559,6 @@ class _HomeServiceOfferScreenState extends State<HomeServiceOfferScreen> {
                               api: HomeServicePhotosApi(widget.services.auth),
                               path: 'home-services/offers/${offer.id}/photos',
                             ),
-
                             Text(
                               offer.name(s.language),
                               style: theme.textTheme.headlineSmall,

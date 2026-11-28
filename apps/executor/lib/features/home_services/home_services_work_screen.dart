@@ -274,7 +274,9 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
                             executor: true,
                             purposes: job['status'] == 'IN_PROGRESS'
                                 ? const {'AFTER', 'EXTRA'}
-                                : job['stage'] == 'ARRIVED' ? const {'BEFORE'} : const {},
+                                : job['stage'] == 'ARRIVED'
+                                    ? const {'BEFORE'}
+                                    : const {},
                           ),
                           if (HomeServicesWorkScreen.nextAction(
                                   '${job['status']}',

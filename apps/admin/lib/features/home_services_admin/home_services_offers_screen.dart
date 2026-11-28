@@ -171,9 +171,11 @@ class HomeServicesOffersScreenState extends State<HomeServicesOffersScreen> {
                                       '${s.t('Гарантия', 'Кепілдік', 'Warranty')}: '
                                       '${offer['warrantyDays'] ?? 0}'),
                                   HomeServicePhotoPanel(
-                                    key: ValueKey('moderate-gallery-${offer['id']}'),
+                                    key: ValueKey(
+                                        'moderate-gallery-${offer['id']}'),
                                     api: HomeServicePhotosApi(widget.auth),
-                                    path: 'admin/home-services/offers/${offer['id']}/photos',
+                                    path:
+                                        'admin/home-services/offers/${offer['id']}/photos',
                                     moderator: true,
                                   ),
                                   Wrap(spacing: 8, children: [

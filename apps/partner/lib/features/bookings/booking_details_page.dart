@@ -144,7 +144,8 @@ class _Body extends StatelessWidget {
         HomeServicePhotoPanel(
           key: ValueKey('partner-order-photos-${booking.id}'),
           api: HomeServicePhotosApi.partner(store.ops.api),
-          path: 'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/photos',
+          path:
+              'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/photos',
         ),
       Card(
         child: Padding(

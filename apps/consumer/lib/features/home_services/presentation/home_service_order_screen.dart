@@ -56,7 +56,8 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
   );
   final _problemPhotos = <HomeServicePhotoDraft>[];
   late final _photosEnabled = HomeServicePhotosApi(widget.services.auth)
-      .available().onError((_, __) => false);
+      .available()
+      .onError((_, __) => false);
   final _comment = TextEditingController();
   final String _key = _newKey();
   late final DateTime _today = widget.today ?? DateTime.now();
@@ -591,17 +592,27 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
                                 children: [
                                   ClipRRect(
                                     borderRadius: BorderRadius.circular(12),
-                                    child: Image.memory(draft.bytes, width: 84, height: 84,
-                                        cacheWidth: 168, fit: BoxFit.cover,
-                                        semanticLabel: s.t('Фото проблемы', 'Мәселенің фотосы', 'Problem photo')),
+                                    child: Image.memory(draft.bytes,
+                                        width: 84,
+                                        height: 84,
+                                        cacheWidth: 168,
+                                        fit: BoxFit.cover,
+                                        semanticLabel: s.t(
+                                            'Фото проблемы',
+                                            'Мәселенің фотосы',
+                                            'Problem photo')),
                                   ),
                                   Positioned(
                                     top: 0,
                                     right: 0,
                                     child: IconButton.filledTonal(
-                                      onPressed: _busy ? null : () => setState(() => _problemPhotos.remove(draft)),
+                                      onPressed: _busy
+                                          ? null
+                                          : () => setState(() =>
+                                              _problemPhotos.remove(draft)),
                                       icon: const Icon(Icons.close),
-                                      tooltip: s.t('Убрать фото', 'Фотоны алып тастау', 'Remove photo'),
+                                      tooltip: s.t('Убрать фото',
+                                          'Фотоны алып тастау', 'Remove photo'),
                                     ),
                                   ),
                                 ],
@@ -611,7 +622,8 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
                       if (!_busy && _problemPhotos.length < 6)
                         HomeServicePhotoCapture(
                           purposes: const {'PROBLEM'},
-                          onSelected: (draft) => setState(() => _problemPhotos.add(draft)),
+                          onSelected: (draft) =>
+                              setState(() => _problemPhotos.add(draft)),
                         ),
                     ],
                   );
