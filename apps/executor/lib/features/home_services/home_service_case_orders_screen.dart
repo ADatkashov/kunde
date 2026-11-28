@@ -46,8 +46,9 @@ class _HomeServiceCaseOrdersScreenState
               child: TextButton(onPressed: _reload, child: Text(s.retry)),
             );
           }
-          if (!snapshot.hasData)
+          if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
+          }
           final orders = snapshot.data!;
           return ListView(
             padding: const EdgeInsets.all(16),

@@ -45,11 +45,15 @@ class HomeServicesHero extends StatelessWidget {
   const HomeServicesHero({
     required this.title,
     required this.subtitle,
+    this.trailing,
     super.key,
   });
 
   final String title;
   final String subtitle;
+
+  /// An action in the top-right corner, such as the notification bell.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -91,19 +95,33 @@ class HomeServicesHero extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (canPop)
-                    IconButton(
-                      tooltip:
-                          MaterialLocalizations.of(context).backButtonTooltip,
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      icon: const Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    )
-                  else
-                    const SizedBox(height: 48),
+                  Row(
+                    children: [
+                      if (canPop)
+                        IconButton(
+                          tooltip: MaterialLocalizations.of(context)
+                              .backButtonTooltip,
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          icon: const Icon(
+                            Icons.arrow_back_ios_new_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        )
+                      else
+                        const SizedBox(height: 48),
+                      const Spacer(),
+                      if (trailing case final action?)
+                        IconButtonTheme(
+                          data: IconButtonThemeData(
+                            style: IconButton.styleFrom(
+                              foregroundColor: Colors.white,
+                            ),
+                          ),
+                          child: action,
+                        ),
+                    ],
+                  ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 150, 0),
                     child: Column(

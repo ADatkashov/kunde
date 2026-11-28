@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:kunde_ui/home_service_notifications.dart';
 import 'package:kunde_ui/home_service_reschedule_dialog.dart';
 
 import '../../core/error_text.dart';
@@ -168,6 +169,17 @@ class _HomeServicesAssignmentsScreenState
         appBar: AppBar(
           title: Text(_t('Ожидают назначения', 'Тағайындау күтілуде',
               'Awaiting assignment')),
+          actions: [
+            HomeServiceNotificationsButton(
+              request: (method, path,
+                      {body, headers, expected = const {200}}) =>
+                  method == 'GET'
+                      ? widget.api.getJson(path)
+                      : widget.api.postMap(path, body ?? const {}),
+              path:
+                  'partner/partners/${Uri.encodeComponent(widget.partnerId)}/home-services/notifications',
+            ),
+          ],
         ),
         body: SafeArea(
           child: FutureBuilder<List<Map<String, dynamic>>>(

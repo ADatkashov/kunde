@@ -206,7 +206,7 @@ public class BookingService {
         return view(user, id);
     }
 
-    public record HomePhotoScope(UUID venueId, UUID partnerId, UUID cityId, String status) {}
+    public record HomePhotoScope(UUID venueId, UUID partnerId, UUID cityId, String status, java.time.OffsetDateTime startsAt, long priceMinor) {}
 
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
     public HomePhotoScope lockHomeBookingForCustomerPhotos(UUID user, UUID id) {
@@ -247,11 +247,11 @@ public class BookingService {
         args.add(id);
         args.addAll(List.of(subject));
         return db.query("""
-                select b.venue_id, v.partner_id, v.city_id, b.status
+                select b.venue_id, v.partner_id, v.city_id, b.status, b.starts_at, b.price_minor
                 from transactions.bookings b join marketplace.booking_venues v on v.id = b.venue_id
                 where b.id = ? and b.category = 'CLEANING'
                 """ + access, (rs, n) -> new HomePhotoScope(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
-                        rs.getObject(3, UUID.class), rs.getString(4)),
+                        rs.getObject(3, UUID.class), rs.getString(4), rs.getObject(5, java.time.OffsetDateTime.class), rs.getLong(6)),
                 args.toArray()).stream().findFirst()
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found"));
     }
