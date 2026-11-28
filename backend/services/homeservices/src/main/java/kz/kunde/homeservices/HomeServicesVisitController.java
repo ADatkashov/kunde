@@ -1,6 +1,8 @@
 package kz.kunde.homeservices;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -49,7 +51,14 @@ public class HomeServicesVisitController {
             OffsetDateTime startsAt, OffsetDateTime endsAt, String status, String stage, Integer etaMinutes,
             long priceMinor, long version) {}
 
-    public record Visit(String bookingId, String status, String stage, Integer etaMinutes, boolean assigned, HomeServiceReschedules.Proposal reschedule) {}
+    public record Visit(String bookingId, String status, String stage, Integer etaMinutes, boolean assigned,
+            HomeServiceReschedules.Proposal reschedule, Long locationVersion) {}
+
+    public record ConfirmLocation(@NotNull @Min(0) Long expectedVersion,
+            @NotNull @DecimalMin("-90") @DecimalMax("90") Double latitude,
+            @NotNull @DecimalMin("-180") @DecimalMax("180") Double longitude) {}
+
+    private record LocationCorrection(UUID venue, Long version) {}
 
     public record LinkRequest(@NotBlank @Pattern(regexp = "[A-Za-z0-9-]{6,24}") String code) {}
 
@@ -64,14 +73,16 @@ public class HomeServicesVisitController {
     private final BookingService bookings;
     private final HomeServiceEta eta;
     private final HomeServiceReschedules reschedules;
+    private final HomeServicePricing pricing;
 
     public HomeServicesVisitController(JdbcTemplate db, FeatureToggles toggles, BookingService bookings, HomeServiceEta eta,
-            HomeServiceReschedules reschedules) {
+            HomeServiceReschedules reschedules, HomeServicePricing pricing) {
         this.db = db;
         this.toggles = toggles;
         this.bookings = bookings;
         this.eta = eta;
         this.reschedules = reschedules;
+        this.pricing = pricing;
     }
 
     private UUID user(Jwt principal) {
@@ -247,6 +258,12 @@ public class HomeServicesVisitController {
         bookings.event(id, status, "PARTNER", actor, null);
     }
 
+    private static final String NEEDS_LOCATION = """
+            case when b.status = 'CONFIRMED' and b.master_id is null and b.home_latitude is null and b.starts_at > now()
+              and exists (select 1 from marketplace.home_service_zones z where z.venue_id = b.venue_id and z.active)
+            then b.version end
+            """;
+
     private Visit visit(UUID bookingId) {
         return visit(bookingId, null);
     }
@@ -255,9 +272,12 @@ public class HomeServicesVisitController {
         return db.query("""
                 select b.id, b.status, v.stage, case when v.stage = 'EN_ROUTE' and v.eta_minutes is not null
                             then greatest(0, v.eta_minutes - floor(extract(epoch from (now() - v.updated_at)) / 60)::int)
-                            else v.eta_minutes end, b.master_id is not null from transactions.bookings b
+                            else v.eta_minutes end, b.master_id is not null,
+                """ + NEEDS_LOCATION + """
+                from transactions.bookings b
                 left join marketplace.home_service_visits v on v.booking_id = b.id where b.id = ?
-                """, (rs, n) -> new Visit(rs.getString(1), rs.getString(2), rs.getString(3), rs.getObject(4, Integer.class), rs.getBoolean(5), proposal), bookingId)
+                """, (rs, n) -> new Visit(rs.getString(1), rs.getString(2), rs.getString(3), rs.getObject(4, Integer.class),
+                rs.getBoolean(5), proposal, rs.getObject(6, Long.class)), bookingId)
                 .getFirst();
     }
 
@@ -274,6 +294,23 @@ public class HomeServicesVisitController {
             throw new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "Booking not found");
         }
         return ok(visit(id, reschedules.get(id, user)));
+    }
+
+    @PutMapping("/home-services/bookings/{id}/location")
+    @Transactional
+    ResponseEntity<Visit> confirmLocation(@AuthenticationPrincipal Jwt principal, @PathVariable UUID id,
+            @Valid @RequestBody ConfirmLocation request) {
+        UUID owner = user(principal);
+        var correction = db.query("select b.venue_id, " + NEEDS_LOCATION + """
+                from transactions.bookings b where b.id = ? and b.user_id = ? and b.category = ? for update of b
+                """, (rs, n) -> new LocationCorrection(rs.getObject(1, UUID.class), rs.getObject(2, Long.class)), id, owner, CATEGORY)
+                .stream().findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "BOOKING_NOT_FOUND", "Booking not found"));
+        if (!request.expectedVersion().equals(correction.version())) {
+            throw new ApiException(HttpStatus.CONFLICT, "LOCATION_UPDATE_UNAVAILABLE", "Reload the order before confirming its location");
+        }
+        pricing.requireServiceable(correction.venue(), request.latitude(), request.longitude());
+        bookings.confirmHomeServiceLocation(id, owner, request.expectedVersion(), request.latitude(), request.longitude());
+        return ok(visit(id, reschedules.get(id, owner)));
     }
 
     @PostMapping("/home-services/bookings/{id}/reschedule")

@@ -256,6 +256,19 @@ public class BookingService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found"));
     }
 
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public void confirmHomeServiceLocation(UUID order, UUID owner, long version, double latitude, double longitude) {
+        int updated = db.update("""
+                update transactions.bookings set home_latitude = ?, home_longitude = ?, updated_at = now(), version = version + 1
+                where id = ? and user_id = ? and category = 'CLEANING' and version = ?
+                  and status = 'CONFIRMED' and master_id is null and home_latitude is null and starts_at > now()
+                """, latitude, longitude, order, owner, version);
+        if (updated != 1) {
+            throw new ApiException(HttpStatus.CONFLICT, "LOCATION_UPDATE_UNAVAILABLE", "Reload the order before confirming its location");
+        }
+        event(order, "CONFIRMED", "CUSTOMER", owner, "Service location confirmed");
+    }
+
     /** Free cancellation until the appointment starts; afterwards it is a no-show/visit and cannot be cancelled. */
     @Transactional
     public BookingView cancel(UUID user, UUID id) {

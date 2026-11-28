@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -342,6 +343,50 @@ class HomeServicesAdminOrdersIntegrationTest {
         call("POST", queue + "/" + booking, owner, replacement(other, initialVersion + 1))
                 .andExpect(status().isNoContent());
         call("GET", queue, owner, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void ownerConfirmsMissingLocationBeforeAssigningAZonedOrderWithoutChangingPrice() throws Exception {
+        String booking = confirm(orderFor(customer, "home-legacy-location-00001"));
+        String previous = JsonPath.read(slots, "$[0].masterId");
+        String next = masterOtherThan(booking);
+        db.update("update marketplace.booking_masters set user_id = ?::uuid where id = ?::uuid", executorUser, previous);
+        db.update("delete from marketplace.booking_working_hours where master_id = ?::uuid", next);
+        db.update("""
+                insert into marketplace.booking_working_hours (master_id, weekday, start_time, end_time, break_start, break_end)
+                select ?::uuid, weekday, start_time, end_time, break_start, break_end from marketplace.booking_working_hours
+                where master_id = ?::uuid
+                """, next, previous);
+        var before = db.queryForMap("select starts_at, price_minor from transactions.bookings where id = ?::uuid", booking);
+        call("POST", "/api/v1/executor/home-services/jobs/" + booking + "/decline", executor,
+                "{\"expectedVersion\":" + version(booking) + ",\"reason\":\"Synthetic reassignment\"}").andExpect(status().isNoContent());
+        db.update("""
+                insert into marketplace.home_service_zones (venue_id, name, center_lat, center_lng, radius_m)
+                values (?::uuid, 'H10 synthetic zone', 43.2389, 76.8897, 2500)
+                """, venueId());
+        long current = version(booking);
+        String root = "/api/v1/home-services/bookings/" + booking;
+        call("GET", root + "/visit", customer, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.locationVersion").value((int) current));
+        call("POST", orders("/" + booking + "/reassign"), ops, replacement(next, current))
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("LOCATION_REQUIRED"));
+        String path = root + "/location";
+        confirmLocation(path, otherCustomer, current, 43.2389, 76.8897).andExpect(status().isNotFound());
+        confirmLocation(path, customer, current - 1, 43.2389, 76.8897).andExpect(status().isConflict());
+        confirmLocation(path, customer, current, 51.1694, 71.4491).andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("OUT_OF_ZONE"));
+        confirmLocation(path, customer, current, 43.2389, 76.8897).andExpect(status().isOk())
+                .andExpect(jsonPath("$.locationVersion").doesNotExist());
+        confirmLocation(path, customer, current + 1, 43.24, 76.89).andExpect(status().isConflict());
+        assertThat(db.queryForMap("select starts_at, price_minor from transactions.bookings where id = ?::uuid", booking))
+                .isEqualTo(before);
+        call("POST", orders("/" + booking + "/reassign"), ops, replacement(next, current + 1))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.history[-1].toMasterId").value(next));
+    }
+
+    private ResultActions confirmLocation(String path, String token, long version, double latitude, double longitude) throws Exception {
+        return http.perform(put(path).header("Authorization", "Bearer " + token).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"expectedVersion\":" + version + ",\"latitude\":" + latitude + ",\"longitude\":" + longitude + "}"));
     }
 
     @Test

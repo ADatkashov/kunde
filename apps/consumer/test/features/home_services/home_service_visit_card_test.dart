@@ -43,6 +43,34 @@ void main() {
     expect(find.text('New time proposed'), findsNothing);
   });
 
+  testWidgets('asks the customer to confirm a missing service location',
+      (tester) async {
+    int? confirmedVersion;
+    await tester.pumpWidget(MaterialApp(
+      locale: const Locale('en'),
+      home: Scaffold(
+        body: HomeServiceVisitCard(
+          load: () async => {
+            'status': 'CONFIRMED',
+            'assigned': false,
+            if (confirmedVersion == null) 'locationVersion': 4,
+          },
+          confirmLocation: (version) async {
+            confirmedVersion = version;
+          },
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    final button = find.byKey(const ValueKey('confirm-service-location'));
+    expect(button, findsOneWidget);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(confirmedVersion, 4);
+    expect(button, findsNothing);
+    expect(find.text('Finding a replacement master'), findsOneWidget);
+  });
+
   testWidgets('shows the master on the way with the ETA, then on site',
       (tester) async {
     var visit = {'status': 'CONFIRMED', 'stage': 'EN_ROUTE', 'etaMinutes': 12};
