@@ -1,3 +1,5 @@
+import 'package:kunde_api/home_service_cases_api.dart';
+import 'package:kunde_ui/home_service_cases_panel.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
@@ -146,6 +148,13 @@ class _Body extends StatelessWidget {
           api: HomeServicePhotosApi.partner(store.ops.api),
           path:
               'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/photos',
+        ),
+      if (booking.category == 'CLEANING')
+        HomeServiceCasesPanel(
+          key: ValueKey('partner-order-cases-${booking.id}'),
+          api: HomeServiceCasesApi.partner(store.ops.api),
+          path:
+              'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/cases',
         ),
       Card(
         child: Padding(

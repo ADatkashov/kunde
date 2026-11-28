@@ -4,11 +4,11 @@
 
 DEV на `ae67668ad86fcd8deb1aa49f3710cb1222685e01` (PR #306). V77–V80 применены. Readiness и расширенный HTTP smoke прошли. [Release workflow на том же SHA](https://github.com/ADatkashov/kunde/actions/runs/46132079845).
 
-**Следующий продуктовый срез — H7.** Сверить существующие `support.cases`, `SupportCaseService` и `SupportCaseDirectory` в `backend/services/support`. Добавить привязку спора и гарантийного обращения к Home Services booking без междоменной записи в чужие таблицы. Использовать проверку владельца и текущего назначения из H10, приватный фотоконтур H11 и scoped Admin. Начать с V82 и транзакционного теста владельца, участников и чужого заказа. Денежные поля и статус завершённого заказа не меняются при решении обращения.
+**Текущий срез — H7.** В ветке `codex/home-services-h7-disputes` реализованы V82, обращения в `support.cases`, история, идемпотентные ответы, решение Admin, закрытые фото H11 и непрочитанные события. Подключены четыре роли. Проверить Required CI Gate и завершить PR, затем реализовать смету и дополнительные работы. Сумму рассчитывает backend, принятие новой сметы требует отдельного согласия Consumer. Для фото допработ использовать `EXTRA` из H11. Возвраты и реальную оплату не активировать.
 
 **H11.** [PR #307](https://github.com/ADatkashov/kunde/pull/307) смержен в main `5b7b1c461c4385542517e494597bf2ed20d97202`. Required CI Gate, PostgreSQL 16, локальный SeaweedFS, Flutter-анализ и тесты прошли. R2 DEV/PROD — BLOCKED до доступа к приватному бакету. Нативная камера и галерея остаются частью H3.
 
-**H10 DEV — BLOCKED по синтетическим ролям.** Локальная HTTP-приёмка прошла. Положительный прогон на Render требует [подготовки тестовых ролей и временного гранта Admin](docs/product/home-services-dev-acceptance.md).
+**H10.** [PR #308](https://github.com/ADatkashov/kunde/pull/308) смержен в `aaf21a1`, включая уточнение точки исторического заказа. Локальная HTTP-приёмка прошла. DEV — BLOCKED по синтетическим ролям. Положительный прогон на Render требует [подготовки тестовых ролей и временного гранта Admin](docs/product/home-services-dev-acceptance.md).
 
 Владельцу: подключить «Required CI Gate» к branch protection по [инструкции](docs/engineering-foundation/branch-protection-required-ci-gate.md) (старые required checks пока не отключать). Проверка: `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`; `cd backend && ./gradlew :services:homeservices:test :app:test --tests 'kz.kunde.homeservices.*'`; `cd apps/executor && flutter test test/features/home_services`.
 

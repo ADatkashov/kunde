@@ -1,3 +1,5 @@
+import 'package:kunde_api/home_service_cases_api.dart';
+import 'package:kunde_ui/home_service_cases_panel.dart';
 import 'package:kunde_maps/kunde_maps.dart';
 import 'package:kunde_ui/ride_strings.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
@@ -279,6 +281,14 @@ class _BookingDetailScreenState extends State<BookingDetailScreen> {
                               b.status == 'PENDING' || b.status == 'CONFIRMED'
                                   ? const {'PROBLEM'}
                                   : const {},
+                        ),
+                      if (b.isCleaning)
+                        HomeServiceCasesPanel(
+                          key: ValueKey('cases-${b.id}'),
+                          api: HomeServiceCasesApi(widget.services.auth),
+                          path: 'home-services/bookings/${b.id}/cases',
+                          customer: true,
+                          warrantyAvailable: b.status == 'COMPLETED',
                         ),
                       if (b.isCleaning && b.status == 'COMPLETED')
                         HomeServiceReviewCard(

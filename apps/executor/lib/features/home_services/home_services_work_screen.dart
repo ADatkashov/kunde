@@ -1,3 +1,5 @@
+import 'package:kunde_api/home_service_cases_api.dart';
+import 'package:kunde_ui/home_service_cases_panel.dart';
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
@@ -7,6 +9,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:kunde_auth/auth_repository.dart';
 import 'package:kunde_ui/ride_strings.dart';
 
+import 'home_service_case_orders_screen.dart';
 import 'home_services_rating_screen.dart';
 
 const _root = 'executor/home-services';
@@ -39,6 +42,8 @@ class HomeServicesWorkScreen extends StatefulWidget {
 
 class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
   late Future<List<Map<String, dynamic>>> _jobs = _load();
+  late final _casesAvailable =
+      HomeServiceCasesApi(widget.auth).available().onError((_, __) => false);
   final _code = TextEditingController();
   final _eta = TextEditingController(text: '20');
   bool _busy = false;
@@ -203,6 +208,25 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
         title: Text(s.t('Дом и быт: мои заказы',
             'Үй және тұрмыс: тапсырыстарым', 'Home services: my jobs')),
         actions: [
+          FutureBuilder<bool>(
+            future: _casesAvailable,
+            builder: (context, capability) {
+              if (capability.data != true) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: s.t(
+                    'Обращения по выполненным заказам',
+                    'Аяқталған тапсырыстар бойынша өтініштер',
+                    'Completed job cases'),
+                icon: const Icon(Icons.support_agent_outlined),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        HomeServiceCaseOrdersScreen(auth: widget.auth),
+                  ),
+                ),
+              );
+            },
+          ),
           IconButton(
             key: const ValueKey('open-rating'),
             tooltip: s.t('Мой рейтинг', 'Менің рейтингім', 'My rating'),
@@ -277,6 +301,11 @@ class _HomeServicesWorkScreenState extends State<HomeServicesWorkScreen> {
                                 : job['stage'] == 'ARRIVED'
                                     ? const {'BEFORE'}
                                     : const {},
+                          ),
+                          HomeServiceCasesPanel(
+                            key: ValueKey('job-cases-${job['id']}'),
+                            api: HomeServiceCasesApi(widget.auth),
+                            path: '$_root/jobs/${job['id']}/cases',
                           ),
                           if (HomeServicesWorkScreen.nextAction(
                                   '${job['status']}',

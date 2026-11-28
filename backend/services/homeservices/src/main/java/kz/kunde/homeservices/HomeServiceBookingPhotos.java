@@ -65,7 +65,7 @@ class HomeServiceBookingPhotos {
         return switch (actor.role()) {
             case CUSTOMER -> purpose == Purpose.PROBLEM && List.of("PENDING", "CONFIRMED").contains(scope.status());
             case EXECUTOR -> switch (purpose) {
-                case PROBLEM, GALLERY, REVIEW -> false;
+                case PROBLEM, GALLERY, REVIEW, EVIDENCE -> false;
                 case BEFORE -> "CONFIRMED".equals(scope.status()) && Boolean.TRUE.equals(db.queryForObject("""
                         select exists(select 1 from marketplace.home_service_visits where booking_id = ? and stage = 'ARRIVED')
                         """, Boolean.class, booking));

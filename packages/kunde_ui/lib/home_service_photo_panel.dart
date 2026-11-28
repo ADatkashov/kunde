@@ -130,6 +130,7 @@ String homeServicePhotoPurpose(RideStrings s, String purpose) =>
       'AFTER' => s.t('После работы', 'Жұмыстан кейін', 'After work'),
       'EXTRA' => s.t('Дополнительные работы', 'Қосымша жұмыстар', 'Extra work'),
       'GALLERY' => s.t('Фото услуги', 'Қызмет фотосы', 'Service photo'),
+      'EVIDENCE' => s.t('Фото обращения', 'Өтініш фотосы', 'Case photo'),
       _ => s.t('Фото к отзыву', 'Пікір фотосы', 'Review photo'),
     };
 
