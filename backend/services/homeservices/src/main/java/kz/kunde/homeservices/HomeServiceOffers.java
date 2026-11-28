@@ -48,6 +48,15 @@ public class HomeServiceOffers {
             String definitionCode, String pricingModel, boolean homeVisit, int warrantyDays, Status status,
             String statusReason, long version, long priceMinor, int durationMinutes) {}
 
+    record PhotoOffer(UUID venue, UUID partner, Status status) {}
+
+    PhotoOffer lockPhotoOffer(UUID id) {
+        return db.query(SELECT + " where o.id = ? for update of o for share of v, s",
+                (rs, n) -> new PhotoOffer(rs.getObject("venue_id", UUID.class),
+                        rs.getObject("partner_id", UUID.class), Status.valueOf(rs.getString("status"))), id)
+                .stream().findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "OFFER_NOT_FOUND", "Offer not found"));
+    }
+
     public static final Set<String> PRICING_MODELS =
             Set.of("FIXED", "FROM", "HOURLY", "PER_SQM", "PER_UNIT", "DIAGNOSTIC", "QUOTE");
 

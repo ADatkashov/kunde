@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kunde_api/home_services_api.dart';
+import 'package:kunde_auth/auth_repository.dart';
 import 'package:kunde_mobile/features/booking/booking_services.dart';
 import 'package:kunde_mobile/features/home_services/presentation/home_services_offers_screen.dart';
 
@@ -83,8 +84,29 @@ void main() {
   });
 }
 
-/// The catalogue screens only forward the services to the booking flow; nothing here touches them.
 class _Services implements BookingServices {
+  @override
+  final AuthRepository auth = _Auth();
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _Auth implements AuthRepository {
+  @override
+  Future<dynamic> authorizedJson(
+    String method,
+    String path, {
+    Map<String, dynamic>? body,
+    Set<int> expected = const {200},
+    Map<String, String>? headers,
+  }) async {
+    if (path == 'home-services/photos/availability') {
+      throw IdentityApiError(404, 'NOT_FOUND');
+    }
+    throw StateError('Unexpected authorization request: $method $path');
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

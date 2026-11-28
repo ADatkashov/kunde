@@ -2,6 +2,12 @@ package kz.kunde.homeservices;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -26,6 +32,7 @@ import org.springframework.core.env.Environment;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
         "app.food.enabled=true",
         "app.booking.enabled=true",
         "app.home-services.enabled=true",
+        "app.home-services.photos.enabled=true",
+        "app.home-services.photos.endpoint=http://127.0.0.1:9000",
+        "app.home-services.photos.bucket=synthetic-private-photos",
         "app.auth.phone.enabled=true",
         "app.auth.phone.secret=synthetic-test-secret-synthetic-test-secret",
         "app.auth.phone.dev-otp.enabled=true",
@@ -56,6 +66,7 @@ class HomeServicesVisitApiIntegrationTest {
     @Autowired PhoneAuthProperties auth;
     @Autowired Environment env;
     @Autowired FeatureToggles toggles;
+    @MockitoBean HomeServicePhotoStorage photoStorage;
 
     String owner;      // partner A owner (+77000000002), owns the cleaning venue
     String stranger;   // partner B owner (+77000000003)
@@ -99,6 +110,150 @@ class HomeServicesVisitApiIntegrationTest {
     @AfterEach
     void tearDown() {
         toggles.invalidate();
+    }
+
+    @Test
+    void orderOwnerCanUploadReadAndDeletePrivatePhotosAndRetrySafely() throws Exception {
+        String path = "/api/v1/home-services/bookings/" + confirmedBooking() + "/photos";
+        String key = UUID.randomUUID().toString();
+        var image = new java.io.ByteArrayOutputStream();
+        var pixels = new java.awt.image.BufferedImage(160, 160, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        var random = new java.util.Random(271);
+        for (int y = 0; y < pixels.getHeight(); y++) {
+            for (int x = 0; x < pixels.getWidth(); x++) {
+                pixels.setRGB(x, y, random.nextInt());
+            }
+        }
+        javax.imageio.ImageIO.write(pixels, "png", image);
+        byte[] png = image.toByteArray();
+        assertThat(png.length).isGreaterThan(65_536);
+
+        http.perform(get(path)).andExpect(status().isUnauthorized());
+        http.perform(post(path).servletPath(path).contentType("image/png").content(png).header("Authorization", "Bearer " + stranger)
+                .header("Idempotency-Key", key)).andExpect(status().isNotFound());
+        var upload = post(path).servletPath(path).contentType("image/png").content(png).header("Authorization", "Bearer " + customer)
+                .header("Idempotency-Key", key);
+        String photoId = JsonPath.read(body(http.perform(upload).andExpect(status().isOk())
+                .andExpect(jsonPath("$.purpose").value("PROBLEM")).andExpect(jsonPath("$.height").value(160))), "$.id");
+        http.perform(upload).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(photoId));
+        verify(photoStorage, times(1)).putReserved(anyString(), any());
+
+        String objectKey = HomeServicePhotoStorage.key(UUID.fromString(photoId), "image/png");
+        when(photoStorage.signedRead(objectKey)).thenReturn(java.net.URI.create("https://storage.example.test/signed"));
+        call("GET", path + "/" + photoId, stranger, null).andExpect(status().isNotFound());
+        call("GET", path + "/" + photoId, customer, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.expiresInSeconds").value(180));
+        http.perform(delete(path + "/" + photoId).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isNoContent());
+        call("GET", path + "/" + photoId, customer, null).andExpect(status().isNotFound());
+        call("GET", path, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        assertThat(db.queryForList("select action from marketplace.home_service_photo_events where photo_id = ?::uuid order by id",
+                String.class, photoId)).containsExactly("UPLOAD", "DELETE");
+    }
+
+    @Test
+    void reportAccessFollowsTheCurrentAssignmentAndPartnerOrganization() throws Exception {
+        String booking = confirmedBooking();
+        String executorPath = "/api/v1/executor/home-services/jobs/" + booking + "/photos";
+        String customerPath = "/api/v1/home-services/bookings/" + booking + "/photos";
+        String partnerPath = "/api/v1/partner/partners/" + partnerA + "/home-services/orders/" + booking + "/photos";
+        String otherPartnerPath = "/api/v1/partner/partners/" + partnerB + "/home-services/orders/" + booking + "/photos";
+        var image = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image);
+        byte[] bytes = image.toByteArray();
+
+        uploadReport(executorPath, "BEFORE", bytes).andExpect(status().isConflict());
+        stage(booking, "EN_ROUTE", "15", executor).andExpect(status().isOk());
+        stage(booking, "ARRIVED", null, executor).andExpect(status().isOk());
+        uploadReport(executorPath, "AFTER", bytes).andExpect(status().isConflict());
+        String photo = JsonPath.read(body(uploadReport(executorPath, "BEFORE", bytes).andExpect(status().isOk())), "$.id");
+        call("GET", customerPath, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(photo));
+        call("GET", partnerPath, owner, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].purpose").value("BEFORE"));
+        call("GET", otherPartnerPath, stranger, null).andExpect(status().isNotFound());
+
+        String adminPath = "/api/v1/admin/home-services/orders/" + booking + "/photos";
+        UUID admin = UUID.fromString(com.nimbusds.jwt.SignedJWT.parse(staff).getJWTClaimsSet().getSubject());
+        call("GET", adminPath, staff, null).andExpect(status().isForbidden());
+        UUID city = db.queryForObject("insert into serviceability.cities (code, name) values ('h11-city', 'H11 synthetic') returning id", UUID.class);
+        db.update("update marketplace.booking_venues set city_id = ? where id = ?::uuid", city, venueId());
+        db.update("insert into identity.admin_roles (code) values ('h11-photo-operator')");
+        db.update("insert into identity.admin_role_permissions (role_code, permission) values ('h11-photo-operator', 'HOME_SERVICES_OPERATIONS')");
+        UUID assignment = db.queryForObject("""
+                insert into identity.admin_role_assignments
+                    (user_id, role_code, product_code, region_code, organization_id, resource_id, assigned_by)
+                values (?, 'h11-photo-operator', 'HOME_SERVICES', 'WRONG_CITY', ?, ?::uuid, ?) returning id
+                """, UUID.class, admin, partnerA, booking, admin);
+        call("GET", adminPath, staff, null).andExpect(status().isForbidden());
+        db.update("update identity.admin_role_assignments set region_code = 'H11-CITY' where id = ?", assignment);
+        call("GET", adminPath, staff, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(photo));
+        db.update("update identity.admin_role_assignments set revoked_at = now(), revoked_by = ? where id = ?", admin, assignment);
+        call("GET", adminPath, staff, null).andExpect(status().isForbidden());
+
+        long version = db.queryForObject("select version from transactions.bookings where id = ?::uuid", Long.class, booking);
+        call("POST", "/api/v1/executor/home-services/jobs/" + booking + "/decline", executor,
+                "{\"expectedVersion\":" + version + ",\"reason\":\"Synthetic decline\"}").andExpect(status().isNoContent());
+        call("GET", executorPath, executor, null).andExpect(status().isNotFound());
+        call("GET", executorPath + "/" + photo, executor, null).andExpect(status().isNotFound());
+        call("GET", partnerPath, owner, null).andExpect(status().isOk());
+    }
+
+    @Test
+    void galleryAndReviewPhotosRequireIndependentModerationAndSubjectAccess() throws Exception {
+        String booking = confirmedBooking();
+        String offer = db.queryForObject("""
+                insert into marketplace.home_service_offers (service_id, definition_code, pricing_model, status)
+                select ?::uuid, code, 'FIXED', 'PUBLISHED' from marketplace.home_service_definitions order by code limit 1
+                returning id::text
+                """, String.class, service);
+        db.update("update transactions.bookings set status = 'COMPLETED' where id = ?::uuid", booking);
+        String review = JsonPath.read(body(call("POST", "/api/v1/home-services/bookings/" + booking + "/review",
+                customer, "{\"rating\":5}").andExpect(status().isCreated())), "$.id");
+        var image = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image);
+        byte[] bytes = image.toByteArray();
+
+        String partnerGallery = "/api/v1/partner/partners/" + partnerA + "/home-services/offers/" + offer + "/photos";
+        String otherGallery = "/api/v1/partner/partners/" + partnerB + "/home-services/offers/" + offer + "/photos";
+        String catalogue = "/api/v1/home-services/offers/" + offer + "/photos";
+        uploadPhoto(otherGallery, stranger, bytes).andExpect(status().isNotFound());
+        String galleryPhoto = JsonPath.read(body(uploadPhoto(partnerGallery, owner, bytes).andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation").value("PENDING"))), "$.id");
+        call("GET", catalogue, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+        call("GET", catalogue + "/" + galleryPhoto, customer, null).andExpect(status().isNotFound());
+        String galleryDecision = "/api/v1/admin/home-services/offers/" + offer + "/photos/" + galleryPhoto + "/moderation";
+        decidePhoto(galleryDecision, "PUBLISHED").andExpect(status().isNoContent());
+        call("GET", catalogue, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(galleryPhoto));
+        decidePhoto(galleryDecision, "HIDDEN").andExpect(status().isNoContent());
+        call("GET", catalogue + "/" + galleryPhoto, customer, null).andExpect(status().isNotFound());
+
+        String ownReview = "/api/v1/home-services/my-reviews/" + review + "/photos";
+        String publicReview = "/api/v1/home-services/reviews/" + review + "/photos";
+        uploadPhoto(ownReview, stranger, bytes).andExpect(status().isNotFound());
+        String reviewPhoto = JsonPath.read(body(uploadPhoto(ownReview, customer, bytes).andExpect(status().isOk())), "$.id");
+        String reviewDecision = "/api/v1/admin/home-services/reviews/" + review + "/photos/" + reviewPhoto + "/moderation";
+        decidePhoto(reviewDecision, "PUBLISHED").andExpect(status().isForbidden());
+        String adminId = com.nimbusds.jwt.SignedJWT.parse(staff).getJWTClaimsSet().getSubject();
+        db.update("insert into identity.admin_grants (user_id, permission, reason) values (?::uuid, 'HOME_SERVICES_OPERATIONS', 'synthetic')", adminId);
+        decidePhoto(reviewDecision, "PUBLISHED").andExpect(status().isNoContent());
+        call("GET", publicReview, stranger, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(reviewPhoto));
+        db.update("update marketplace.home_service_reviews set status = 'HIDDEN' where id = ?::uuid", review);
+        call("GET", publicReview + "/" + reviewPhoto, stranger, null).andExpect(status().isNotFound());
+        http.perform(delete(ownReview + "/" + reviewPhoto).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isNoContent());
+    }
+
+    private ResultActions uploadPhoto(String path, String actor, byte[] bytes) throws Exception {
+        return http.perform(post(path).servletPath(path).contentType("image/png").content(bytes)
+                .header("Authorization", "Bearer " + actor).header("Idempotency-Key", UUID.randomUUID().toString()));
+    }
+
+    private ResultActions decidePhoto(String path, String decision) throws Exception {
+        return http.perform(put(path).param("decision", decision).header("Authorization", "Bearer " + staff));
+    }
+
+    private ResultActions uploadReport(String path, String purpose, byte[] bytes) throws Exception {
+        return http.perform(post(path).servletPath(path).param("purpose", purpose).contentType("image/png").content(bytes)
+                .header("Authorization", "Bearer " + executor).header("Idempotency-Key", UUID.randomUUID().toString()));
     }
 
     private String body(ResultActions r) throws Exception { return r.andReturn().getResponse().getContentAsString(); }

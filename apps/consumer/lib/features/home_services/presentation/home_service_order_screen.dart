@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -51,6 +54,10 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
   late final _area = TextEditingController(
     text: widget.initialAreaSqm?.toString() ?? '',
   );
+  final _problemPhotos = <HomeServicePhotoDraft>[];
+  late final _photosEnabled = HomeServicePhotosApi(widget.services.auth)
+      .available()
+      .onError((_, __) => false);
   final _comment = TextEditingController();
   final String _key = _newKey();
   late final DateTime _today = widget.today ?? DateTime.now();
@@ -169,6 +176,7 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
         longitude: _lng,
       );
       if (!mounted) return;
+      final photos = List<HomeServicePhotoDraft>.of(_problemPhotos);
       nav.popUntil((route) => route.isFirst);
       nav.push(
         MaterialPageRoute<void>(
@@ -177,6 +185,7 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
             bookingId: record.id,
             initial: record,
             justBooked: true,
+            initialPhotos: photos,
           ),
         ),
       );
@@ -565,6 +574,60 @@ class _HomeServiceOrderScreenState extends State<HomeServiceOrderScreen> {
                     ),
                   ),
                 ),
+              ),
+              FutureBuilder<bool>(
+                future: _photosEnabled,
+                builder: (context, state) {
+                  if (state.data != true) return const SizedBox.shrink();
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_problemPhotos.isNotEmpty)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final draft in _problemPhotos)
+                              Stack(
+                                children: [
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(12),
+                                    child: Image.memory(draft.bytes,
+                                        width: 84,
+                                        height: 84,
+                                        cacheWidth: 168,
+                                        fit: BoxFit.cover,
+                                        semanticLabel: s.t(
+                                            'Фото проблемы',
+                                            'Мәселенің фотосы',
+                                            'Problem photo')),
+                                  ),
+                                  Positioned(
+                                    top: 0,
+                                    right: 0,
+                                    child: IconButton.filledTonal(
+                                      onPressed: _busy
+                                          ? null
+                                          : () => setState(() =>
+                                              _problemPhotos.remove(draft)),
+                                      icon: const Icon(Icons.close),
+                                      tooltip: s.t('Убрать фото',
+                                          'Фотоны алып тастау', 'Remove photo'),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                          ],
+                        ),
+                      if (!_busy && _problemPhotos.length < 6)
+                        HomeServicePhotoCapture(
+                          purposes: const {'PROBLEM'},
+                          onSelected: (draft) =>
+                              setState(() => _problemPhotos.add(draft)),
+                        ),
+                    ],
+                  );
+                },
               ),
               SwitchListTile(
                 key: const ValueKey('urgent'),

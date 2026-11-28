@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:kunde_api/home_services_api.dart';
@@ -551,6 +554,11 @@ class _HomeServiceOfferScreenState extends State<HomeServiceOfferScreen> {
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
                           children: [
+                            HomeServicePhotoPanel(
+                              key: ValueKey('offer-gallery-${offer.id}'),
+                              api: HomeServicePhotosApi(widget.services.auth),
+                              path: 'home-services/offers/${offer.id}/photos',
+                            ),
                             Text(
                               offer.name(s.language),
                               style: theme.textTheme.headlineSmall,

@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:kunde_auth/auth_repository.dart';
@@ -167,6 +170,14 @@ class HomeServicesOffersScreenState extends State<HomeServicesOffersScreen> {
                                   Text('${offer['venueName'] ?? ''}  ·  '
                                       '${s.t('Гарантия', 'Кепілдік', 'Warranty')}: '
                                       '${offer['warrantyDays'] ?? 0}'),
+                                  HomeServicePhotoPanel(
+                                    key: ValueKey(
+                                        'moderate-gallery-${offer['id']}'),
+                                    api: HomeServicePhotosApi(widget.auth),
+                                    path:
+                                        'admin/home-services/offers/${offer['id']}/photos',
+                                    moderator: true,
+                                  ),
                                   Wrap(spacing: 8, children: [
                                     for (final action
                                         in actionsFor('${offer['status']}'))

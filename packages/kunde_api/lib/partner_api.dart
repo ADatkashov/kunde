@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:http/http.dart' as http;
+import 'package:kunde_auth/image_upload_request.dart';
 
 import 'partner_errors.dart';
 
@@ -52,6 +53,18 @@ class PartnerApi {
   Future<Object?> putJson(String path, Map<String, dynamic> body) =>
       _send('PUT', path, body: body);
   Future<Object?> deleteJson(String path) => _send('DELETE', path);
+
+  Future<Object?> uploadImage(
+    String path, {
+    required List<int> bytes,
+    required String contentType,
+    required String idempotencyKey,
+    required void Function(double) onProgress,
+  }) =>
+      _once('POST', path,
+          idempotencyKey: idempotencyKey,
+          imageType: contentType,
+          imageRequest: (uri) => ImageUploadRequest(uri, bytes, onProgress));
 
   /// GET that must return a top-level JSON array of objects.
   Future<List<Map<String, dynamic>>> getList(String path) async {
@@ -109,20 +122,24 @@ class PartnerApi {
   Future<Object?> _once(String method, String path,
       {Map<String, dynamic>? body,
       String? idempotencyKey,
-      bool replayed = false}) async {
+      bool replayed = false,
+      String? imageType,
+      http.BaseRequest Function(Uri)? imageRequest}) async {
     final token = await accessToken();
     if (token == null || token.isEmpty) {
       throw const PartnerApiException(401, 'AUTH_REQUIRED');
     }
-    final request = http.Request(method, _url(path))
+    final target = _url(path);
+    final request = (imageRequest?.call(target) ?? http.Request(method, target))
       ..headers.addAll({
         'Authorization': 'Bearer $token',
         'Accept': 'application/json',
         'Cache-Control': 'no-store',
         if (idempotencyKey != null) 'Idempotency-Key': idempotencyKey,
         if (body != null) 'Content-Type': 'application/json; charset=utf-8',
+        if (imageType != null) 'Content-Type': imageType,
       });
-    if (body != null) request.body = jsonEncode(body);
+    if (body != null && request is http.Request) request.body = jsonEncode(body);
     final http.Response response;
     try {
       final streamed = await _client.send(request).timeout(timeout);
@@ -138,7 +155,7 @@ class PartnerApi {
       final fresh = await forceRefresh!();
       if (fresh != null && fresh.isNotEmpty) {
         return _once(method, path,
-            body: body, idempotencyKey: idempotencyKey, replayed: true);
+            body: body, idempotencyKey: idempotencyKey, replayed: true, imageType: imageType, imageRequest: imageRequest);
       }
     }
     Object? decoded;

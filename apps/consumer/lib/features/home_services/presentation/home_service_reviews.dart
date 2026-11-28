@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:kunde_auth/auth_repository.dart';
@@ -67,6 +70,8 @@ class HomeServiceReviewsScreen extends StatefulWidget {
 }
 
 class _HomeServiceReviewsScreenState extends State<HomeServiceReviewsScreen> {
+  late final _photos = HomeServicePhotosApi(widget.auth);
+  late final _photosAvailable = _photos.available().onError((_, __) => false);
   final _items = <Map<String, dynamic>>[];
   Map<String, dynamic>? _summary;
   int _total = 0;
@@ -166,7 +171,9 @@ class _HomeServiceReviewsScreenState extends State<HomeServiceReviewsScreen> {
             ),
           ),
         const SizedBox(height: 8),
-        for (final r in _items) _ReviewTile(review: r),
+        for (final r in _items)
+          _ReviewTile(
+              review: r, photos: _photos, photosAvailable: _photosAvailable),
         if (_failed)
           TextButton(onPressed: _load, child: Text(s.retry))
         else if (_items.length < _total)
@@ -183,7 +190,14 @@ class _HomeServiceReviewsScreenState extends State<HomeServiceReviewsScreen> {
 }
 
 class _ReviewTile extends StatelessWidget {
-  const _ReviewTile({required this.review});
+  const _ReviewTile({
+    required this.review,
+    required this.photos,
+    required this.photosAvailable,
+  });
+
+  final HomeServicePhotosApi photos;
+  final Future<bool> photosAvailable;
 
   final Map<String, dynamic> review;
 
@@ -213,6 +227,13 @@ class _ReviewTile extends StatelessWidget {
               const SizedBox(height: 6),
               Text(comment),
             ],
+            if (review['id'] case final String id)
+              HomeServicePhotoPanel(
+                key: ValueKey('review-photo-$id'),
+                api: photos,
+                availability: photosAvailable,
+                path: 'home-services/reviews/$id/photos',
+              ),
           ],
         ),
       ),
@@ -335,6 +356,13 @@ class _HomeServiceReviewCardState extends State<HomeServiceReviewCard> {
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
                           child: Text('${review['comment']}'),
+                        ),
+                      if (review['id'] case final String id)
+                        HomeServicePhotoPanel(
+                          key: ValueKey('own-review-photos-$id'),
+                          api: HomeServicePhotosApi(widget.auth),
+                          path: 'home-services/my-reviews/$id/photos',
+                          purposes: const {'REVIEW'},
                         ),
                       if (review['status'] == 'HIDDEN')
                         Padding(

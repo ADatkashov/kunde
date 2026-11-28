@@ -37,3 +37,39 @@ cd backend
 `HomeServicesJourneyIntegrationTest` — это **API-интеграционный** сценарий (оффер → модерация → заказ → приём → визит → завершение; отмена, доступ, повторы, недопустимые переходы). Он **не заменяет** нативный multi-role E2E на устройствах (в бэклоге Home Services MVP).
 
 Что CI запустит для правки только этого модуля: `git diff --name-only origin/main... | python3 scripts/ci/detect_affected.py --files-from -`.
+
+## Фото заказа (H11, draft)
+
+Маршрут `/api/v1/home-services/bookings/{bookingId}/photos` доступен владельцу заказа.
+`POST` принимает исходный JPEG/PNG в теле запроса и UUID в заголовке `Idempotency-Key`.
+`GET` возвращает список, `GET /{photoId}` выдаёт подписанный URL на три минуты,
+`DELETE /{photoId}` убирает фото из API и ставит объект в очередь очистки.
+До начала работ можно приложить до шести фото проблемы. Снимки проходят
+декодирование и повторное кодирование. PostgreSQL хранит только метаданные и аудит.
+
+- Executor использует `/api/v1/executor/home-services/jobs/{bookingId}/photos`. Параметр
+  `purpose` при загрузке принимает `BEFORE` после прибытия либо `AFTER` и `EXTRA` в ходе работ.
+- Partner читает фото своего заказа по `/api/v1/partner/partners/{partnerId}/home-services/orders/{bookingId}/photos`.
+- Admin использует `/api/v1/admin/home-services/orders/{bookingId}/photos` с грантом
+  `HOME_SERVICES_OPERATIONS`, ограничиваемым продуктом, городом, организацией и заказом.
+  Выдача ссылки Admin попадает в аудит.
+
+Фото оффера и отзыва имеют отдельное состояние модерации. Consumer видит опубликованное
+фото только пока опубликован родительский оффер или отзыв. Partner управляет галереей своего
+оффера, автор управляет фото своего отзыва, а Admin проверяет фото с scoped-грантом.
+Маршруты и форматы запросов описаны в OpenAPI.
+
+Для локального теста нужен loopback S3 endpoint с синтетическим пользователем,
+который может создавать и удалять тестовые бакеты. При установленной переменной
+`HOME_SERVICES_TEST_S3_ENDPOINT` тест использует только
+`HOME_SERVICES_TEST_S3_ACCESS_KEY` и `HOME_SERVICES_TEST_S3_SECRET_KEY`.
+
+```bash
+cd backend
+./gradlew :services:homeservices:test --tests '*HomeServicePhotoStorageIntegrationTest'
+./gradlew :app:test --tests '*HomeServicesVisitApiIntegrationTest'
+```
+
+Для R2 предусмотрены S3 endpoint, регион `auto` и имя приватного бакета.
+Используется S3 API endpoint аккаунта. Публичный доступ к бакету должен быть выключен.
+До проверки облачного хранилища флаг `HOME_SERVICES_PHOTOS_ENABLED` остаётся выключенным.

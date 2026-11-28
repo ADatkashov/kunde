@@ -4,6 +4,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -203,6 +204,56 @@ public class BookingService {
     public BookingView get(UUID user, UUID id) {
         complete(user);
         return view(user, id);
+    }
+
+    public record HomePhotoScope(UUID venueId, UUID partnerId, UUID cityId, String status) {}
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public HomePhotoScope lockHomeBookingForCustomerPhotos(UUID user, UUID id) {
+        return lockHomePhotoScope(id, "and b.user_id = ? for update of b", user);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public HomePhotoScope lockHomeBookingForExecutorPhotos(UUID user, UUID id) {
+        return lockHomePhotoScope(id, """
+                and b.status in ('CONFIRMED', 'IN_PROGRESS', 'COMPLETED')
+                and exists (select 1 from marketplace.booking_masters m
+                    where m.id = b.master_id and m.venue_id = b.venue_id and m.user_id = ? and m.active for share)
+                for update of b
+                """, user);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public HomePhotoScope lockHomeBookingForPartnerPhotos(UUID partner, UUID id) {
+        return lockHomePhotoScope(id, "and v.partner_id = ? for update of b for share of v", partner);
+    }
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public HomePhotoScope lockHomeBookingForAdminPhotos(UUID id) {
+        return lockHomePhotoScope(id, "for update of b for share of v");
+    }
+
+    public record PhotoVenue(UUID partner, UUID city) {}
+
+    @Transactional(propagation = org.springframework.transaction.annotation.Propagation.MANDATORY)
+    public PhotoVenue lockHomePhotoVenue(UUID venue) {
+        return db.query("select partner_id, city_id from marketplace.booking_venues where id = ? and category = 'CLEANING' for share",
+                (rs, n) -> new PhotoVenue(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class)), venue)
+                .stream().findFirst().orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "VENUE_NOT_FOUND", "Venue not found"));
+    }
+
+    private HomePhotoScope lockHomePhotoScope(UUID id, String access, UUID... subject) {
+        var args = new ArrayList<UUID>();
+        args.add(id);
+        args.addAll(List.of(subject));
+        return db.query("""
+                select b.venue_id, v.partner_id, v.city_id, b.status
+                from transactions.bookings b join marketplace.booking_venues v on v.id = b.venue_id
+                where b.id = ? and b.category = 'CLEANING'
+                """ + access, (rs, n) -> new HomePhotoScope(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                        rs.getObject(3, UUID.class), rs.getString(4)),
+                args.toArray()).stream().findFirst()
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ORDER_NOT_FOUND", "Order not found"));
     }
 
     /** Free cancellation until the appointment starts; afterwards it is a no-show/visit and cannot be cancelled. */

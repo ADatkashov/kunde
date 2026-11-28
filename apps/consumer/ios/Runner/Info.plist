@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Take photos to attach to Home Services.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Select photos to attach to Home Services.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>KUNDE Executor shares location with dispatch only while you are online and the app is open.</string>
 	<key>CFBundleURLTypes</key>

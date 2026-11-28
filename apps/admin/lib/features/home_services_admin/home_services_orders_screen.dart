@@ -1,3 +1,6 @@
+import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_photo_panel.dart';
+
 import 'package:flutter/material.dart';
 
 import 'package:kunde_auth/auth_repository.dart';
@@ -453,6 +456,11 @@ class _HomeServicesOrderScreenState extends State<HomeServicesOrderScreen> {
         _line(s.t('Площадка', 'Алаң', 'Venue'), '${order['venueName']}'),
         _line(s.t('Мастер', 'Шебер', 'Master'), _masterLabel(s, order)),
         _line(s.t('Время', 'Уақыты', 'Time'), _time(order['startsAt'])),
+        HomeServicePhotoPanel(
+          key: ValueKey('admin-order-photos-${widget.orderId}'),
+          api: HomeServicePhotosApi(widget.auth),
+          path: '$_path/photos',
+        ),
         _line(s.t('Адрес', 'Мекенжай', 'Address'), '${d['addressText'] ?? ''}'),
         if (d['areaSqm'] != null)
           _line(s.t('Площадь', 'Ауданы', 'Area'), '${d['areaSqm']} м²'),
