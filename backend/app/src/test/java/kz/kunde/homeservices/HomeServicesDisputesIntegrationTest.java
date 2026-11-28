@@ -325,9 +325,9 @@ class HomeServicesDisputesIntegrationTest {
         String booking = completed(assignedOrder("disputes-order-0000000000007"));
         String warranty = JsonPath.read(body(open(customer, booking, UUID.randomUUID().toString(), "WARRANTY", "Течёт кран 100%").andExpect(status().isCreated())), "$.dispute.id");
         open(customer, booking, UUID.randomUUID().toString(), "QUALITY", "Грязно").andExpect(status().isCreated());
-        // Demo venues have no city yet (cities start empty); the filter works on whatever placement the order scope carried.
-        String city = UUID.randomUUID().toString();
-        db.update("update marketplace.home_service_disputes set city_id = ?::uuid where booking_id = ?::uuid", city, booking);
+        // Demo venues have no city yet (cities start empty); the filter follows the venue's placement.
+        String city = db.queryForObject("insert into serviceability.cities (code, name, shard_id) values ('dispute-test', 'Synthetic', 'shard-a') returning id::text", String.class);
+        db.update("update marketplace.booking_venues set city_id = ?::uuid where id = (select venue_id from transactions.bookings where id = ?::uuid)", city, booking);
 
         String queue = "/api/v1/admin/home-services/disputes";
         call("GET", queue, ops, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
