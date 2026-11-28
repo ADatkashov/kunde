@@ -33,6 +33,7 @@ class _Session implements AuthRepository {
     Set<int> expected = const {200},
     Map<String, String>? headers,
   }) async {
+    if (path.endsWith('/disputes')) return <dynamic>[];
     calls.add('$method $path');
     if (method == 'POST') {
       if (failActions) throw Exception('conflict');

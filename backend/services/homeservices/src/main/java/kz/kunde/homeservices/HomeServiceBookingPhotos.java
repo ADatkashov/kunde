@@ -17,7 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 @Service
-@ConditionalOnProperty(name = {"app.home-services.enabled", "app.home-services.photos.enabled", "app.booking.enabled"}, havingValue = "true")
+// Order access rules are shared with disputes, so this bean does not depend on the photo storage switch.
+@ConditionalOnProperty(name = {"app.home-services.enabled", "app.booking.enabled"}, havingValue = "true")
 class HomeServiceBookingPhotos {
     enum Role { CUSTOMER, EXECUTOR, PARTNER, ADMIN }
     record Actor(UUID user, Role role, UUID partner) {}
@@ -42,7 +43,7 @@ class HomeServiceBookingPhotos {
                 actor.role() == Role.ADMIN, purpose -> editable(actor, booking, scope, purpose));
     }
 
-    private HomePhotoScope lockScope(Actor actor, UUID booking) {
+    HomePhotoScope lockScope(Actor actor, UUID booking) {
         return switch (actor.role()) {
             case CUSTOMER -> bookings.lockHomeBookingForCustomerPhotos(actor.user(), booking);
             case EXECUTOR -> bookings.lockHomeBookingForExecutorPhotos(actor.user(), booking);

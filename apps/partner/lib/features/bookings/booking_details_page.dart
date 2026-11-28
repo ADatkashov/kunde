@@ -1,4 +1,5 @@
 import 'package:kunde_api/home_service_photos_api.dart';
+import 'package:kunde_ui/home_service_dispute_panel.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
 import 'package:flutter/material.dart';
@@ -146,6 +147,17 @@ class _Body extends StatelessWidget {
           api: HomeServicePhotosApi.partner(store.ops.api),
           path:
               'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/photos',
+        ),
+      if (booking.category == 'CLEANING')
+        HomeServiceDisputePanel(
+          key: ValueKey('partner-order-disputes-${booking.id}'),
+          request: (method, path, {body, headers, expected = const {200}}) =>
+              method == 'GET'
+                  ? store.ops.api.getJson(path)
+                  : store.ops.api.postMap(path, body ?? const {}),
+          path:
+              'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/disputes',
+          canOpen: false,
         ),
       Card(
         child: Padding(
