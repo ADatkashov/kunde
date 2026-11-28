@@ -1,15 +1,20 @@
 package kz.kunde.homeservices;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import kz.kunde.homeservices.HomeServiceCases.Actor;
 import kz.kunde.homeservices.HomeServiceCases.CaseOrder;
 import kz.kunde.platform.FeatureToggles;
+import kz.kunde.platform.support.SupportCaseDirectory.HomeCaseQuery;
 import kz.kunde.platform.support.SupportCaseDirectory.OrderCase;
 import kz.kunde.platform.support.SupportCaseDirectory.OrderCaseDecision;
 import kz.kunde.platform.support.SupportCaseDirectory.OrderCaseDetail;
@@ -19,21 +24,25 @@ import kz.kunde.platform.support.SupportCaseDirectory.OrderCaseReason;
 import kz.kunde.platform.support.SupportCaseDirectory.OrderCaseRole;
 import kz.kunde.platform.support.SupportCaseDirectory.OrderCaseSummary;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@Validated
 @ConditionalOnProperty(name = {"app.booking.enabled", "app.identity.consumer-enabled", "app.auth.phone.enabled"}, havingValue = "true")
 class HomeServicesCasesController {
     private static final String CUSTOMER = "/api/v1/home-services/bookings/{order}/cases";
@@ -47,7 +56,7 @@ class HomeServicesCasesController {
     record Open(@NotNull OrderCaseKind kind, @NotNull OrderCaseReason reason,
                 @NotBlank @Size(max = 2000) String description) {}
     record Reply(@NotBlank @Size(max = 2000) String message) {}
-    record Decide(@NotNull OrderCaseDecision decision, @NotBlank @Size(max = 2000) String note) {}
+    record Decide(@NotNull OrderCaseDecision decision, @NotBlank @Size(min = 3, max = 2000) String note, @NotNull @Min(0) Long expectedVersion) {}
 
     private final HomeServiceCases cases;
     private final FeatureToggles toggles;
@@ -137,6 +146,21 @@ class HomeServicesCasesController {
         return ok(cases.reply(new Actor(actor(principal), OrderCaseRole.PARTNER, partner), order, id, key, request.message()));
     }
 
+    @GetMapping("/api/v1/admin/home-services/cases")
+    @PreAuthorize(ADMIN_ACCESS)
+    ResponseEntity<List<OrderCase>> adminQueue(@AuthenticationPrincipal Jwt principal,
+            @RequestParam(required = false) @Pattern(regexp = "OPEN|RESOLVED") String status,
+            @RequestParam(required = false) @Pattern(regexp = "COMPLAINT|WARRANTY") String kind,
+            @RequestParam(required = false) @Pattern(regexp = "SERVICE_NOT_DELIVERED|QUALITY|DAMAGE|CONDUCT|NO_SHOW|INCOMPLETE_WORK|UNAGREED_EXTRA_COST|OTHER|DEFECT_RETURNED") String reason,
+            @RequestParam(required = false) UUID city,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime from,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) OffsetDateTime to,
+            @RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(defaultValue = "30") @Min(1) @Max(100) int limit, @RequestParam(defaultValue = "0") @Min(0) @Max(10000) int offset) {
+        return ok(cases.queue(actor(principal), new HomeCaseQuery(status, kind == null ? null : OrderCaseKind.valueOf(kind),
+                reason == null ? null : OrderCaseReason.valueOf(reason), city, from, to, q), limit, offset));
+    }
+
     @GetMapping(ADMIN)
     @PreAuthorize(ADMIN_ACCESS)
     ResponseEntity<List<OrderCaseSummary>> adminList(@AuthenticationPrincipal Jwt principal, @PathVariable UUID order) {
@@ -160,7 +184,7 @@ class HomeServicesCasesController {
     @PreAuthorize(ADMIN_ACCESS)
     ResponseEntity<OrderCase> decide(@AuthenticationPrincipal Jwt principal, @PathVariable UUID order, @PathVariable UUID id,
             @Valid @RequestBody Decide request) {
-        return ok(cases.decide(actor(principal), order, id, request.decision(), request.note()));
+        return ok(cases.decide(actor(principal), order, id, request.decision(), request.note(), request.expectedVersion()));
     }
 
     private UUID actor(Jwt principal) {

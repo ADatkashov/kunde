@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'home_service_dispute_panel.dart' show DisputeRequest;
+import 'home_service_request.dart';
 import 'ride_strings.dart';
 
 /// Wording of a notification kind. The server stores only the kind, so every language is worded here.
@@ -42,7 +42,7 @@ class HomeServiceNotificationsButton extends StatefulWidget {
     super.key,
   });
 
-  final DisputeRequest request;
+  final HomeServiceRequest request;
   final String path;
 
   /// Called with the order ID when a notification is tapped; the list closes first.
@@ -106,7 +106,7 @@ class HomeServiceNotificationsScreen extends StatefulWidget {
     super.key,
   });
 
-  final DisputeRequest request;
+  final HomeServiceRequest request;
   final String path;
   final void Function(String bookingId)? onOpenOrder;
 

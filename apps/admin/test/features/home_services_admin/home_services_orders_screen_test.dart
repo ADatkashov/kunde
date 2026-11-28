@@ -33,7 +33,7 @@ class _Session implements AuthRepository {
     Set<int> expected = const {200},
     Map<String, String>? headers,
   }) async {
-    if (path.endsWith('/disputes')) return <dynamic>[];
+    if (path.endsWith('/cases')) return <dynamic>[];
     if (path.endsWith('/estimates')) {
       return {'summary': null, 'estimates': <dynamic>[]};
     }

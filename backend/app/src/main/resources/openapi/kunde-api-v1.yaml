@@ -2138,282 +2138,6 @@ paths:
         '204':
           description: Moderation decision was recorded.
 
-  /home-services/bookings/{bookingId}/disputes:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: openConsumerDispute
-      security:
-        - bearerAuth: []
-      parameters:
-        - name: Idempotency-Key
-          in: header
-          required: true
-          schema: { type: string, format: uuid }
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/OpenHomeServiceDispute'
-      responses:
-        '201':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-        '409':
-          description: Not allowed at this order stage, already open, or key reused.
-    get:
-      operationId: consumerDisputeList
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/HomeServiceDispute' }
-  /home-services/bookings/{bookingId}/disputes/{disputeId}:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: consumerDisputeGet
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /home-services/bookings/{bookingId}/disputes/{disputeId}/messages:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: consumerDisputeReply
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HomeServiceDisputeReply'
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /executor/home-services/jobs/{bookingId}/disputes:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: executorDisputeList
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/HomeServiceDispute' }
-  /executor/home-services/jobs/{bookingId}/disputes/{disputeId}:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: executorDisputeGet
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /executor/home-services/jobs/{bookingId}/disputes/{disputeId}/messages:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: executorDisputeReply
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HomeServiceDisputeReply'
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /partner/partners/{partnerId}/home-services/orders/{bookingId}/disputes:
-    parameters:
-      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: partnerDisputeList
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/HomeServiceDispute' }
-  /partner/partners/{partnerId}/home-services/orders/{bookingId}/disputes/{disputeId}:
-    parameters:
-      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: partnerDisputeGet
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /partner/partners/{partnerId}/home-services/orders/{bookingId}/disputes/{disputeId}/messages:
-    parameters:
-      - { name: partnerId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: partnerDisputeReply
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HomeServiceDisputeReply'
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /admin/home-services/orders/{bookingId}/disputes:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: adminDisputeList
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/HomeServiceDispute' }
-  /admin/home-services/orders/{bookingId}/disputes/{disputeId}:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    get:
-      operationId: adminDisputeGet
-      security:
-        - bearerAuth: []
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /admin/home-services/orders/{bookingId}/disputes/{disputeId}/messages:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: adminDisputeReply
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/HomeServiceDisputeReply'
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-  /admin/home-services/orders/{bookingId}/disputes/{disputeId}/resolution:
-    parameters:
-      - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
-      - { name: disputeId, in: path, required: true, schema: { type: string, format: uuid } }
-    post:
-      operationId: adminResolveDispute
-      security:
-        - bearerAuth: []
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ResolveHomeServiceDispute'
-      responses:
-        '200':
-          description: Dispute data visible to the caller.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/HomeServiceDisputeDetail'
-        '409':
-          description: Already resolved or the version is stale.
-  /admin/home-services/disputes:
-    get:
-      operationId: adminHomeServiceDisputeQueue
-      security:
-        - bearerAuth: []
-      parameters:
-        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, RESOLVED] } }
-        - { name: kind, in: query, required: false, schema: { type: string, enum: [QUALITY, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, WARRANTY, OTHER] } }
-        - { name: city, in: query, required: false, schema: { type: string, format: uuid } }
-        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
-        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
-        - { name: q, in: query, required: false, description: Order or dispute ID, or text in the description., schema: { type: string, maxLength: 100 } }
-        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
-        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
-      responses:
-        '200':
-          description: Dispute summaries (platform-wide grant only), open first.
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: '#/components/schemas/HomeServiceDispute' }
   /home-services/bookings/{bookingId}/estimates:
     parameters:
       - { name: bookingId, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2852,6 +2576,29 @@ paths:
               schema: { $ref: '#/components/schemas/HomeServiceCaseMessage' }
         '409':
           description: The case is closed or the key was reused for a different reply.
+  /admin/home-services/cases:
+    get:
+      operationId: adminHomeServiceCaseQueue
+      security:
+        - bearerAuth: []
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [OPEN, RESOLVED] } }
+        - { name: kind, in: query, required: false, schema: { type: string, enum: [COMPLAINT, WARRANTY] } }
+        - { name: reason, in: query, required: false, schema: { type: string, enum: [SERVICE_NOT_DELIVERED, QUALITY, DAMAGE, CONDUCT, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, OTHER, DEFECT_RETURNED] } }
+        - { name: city, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date-time } }
+        - { name: q, in: query, required: false, description: Order or case ID, or text in the description., schema: { type: string, maxLength: 100 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100, default: 30 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        '200':
+          description: Case summaries of all Home Services orders (platform-wide HOME_SERVICES_OPERATIONS only), open first, oldest first. Scoped grants work through the order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServiceCase' }
   /admin/home-services/orders/{order}/cases:
     parameters:
       - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2977,7 +2724,7 @@ components:
       required: [kind, reason, description]
       properties:
         kind: { type: string, enum: [COMPLAINT, WARRANTY] }
-        reason: { type: string, enum: [SERVICE_NOT_DELIVERED, QUALITY, DAMAGE, CONDUCT, OTHER, DEFECT_RETURNED] }
+        reason: { type: string, enum: [SERVICE_NOT_DELIVERED, QUALITY, DAMAGE, CONDUCT, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, OTHER, DEFECT_RETURNED], description: DEFECT_RETURNED is the only reason of the WARRANTY kind. Which reason is allowed at which order stage is a Home Services rule (409 ORDER_CASE_NOT_ALLOWED). }
         description: { type: string, minLength: 1, maxLength: 2000 }
     HomeServiceCaseReply:
       type: object
@@ -2986,20 +2733,22 @@ components:
         message: { type: string, minLength: 1, maxLength: 2000 }
     HomeServiceCaseDecision:
       type: object
-      required: [decision, note]
+      required: [decision, note, expectedVersion]
       properties:
-        decision: { type: string, enum: [UPHELD, DISMISSED] }
-        note: { type: string, minLength: 1, maxLength: 2000 }
+        decision: { type: string, enum: [UPHELD, DISMISSED, PARTIAL, NO_ACTION], description: UPHELD is in favour of the customer, DISMISSED in favour of the partner. A decision is a record; it never changes the order status or money. }
+        note: { type: string, minLength: 3, maxLength: 2000 }
+        expectedVersion: { type: integer, format: int64, minimum: 0, description: The case version the admin saw; every reply and the decision increase it (409 ORDER_CASE_VERSION_CONFLICT). }
     HomeServiceCase:
       allOf:
         - $ref: '#/components/schemas/HomeServiceCaseOpen'
         - type: object
-          required: [id, orderId, status, createdAt]
+          required: [id, orderId, status, createdAt, version]
           properties:
             id: { type: string, format: uuid }
             orderId: { type: string, format: uuid }
             status: { type: string, enum: [OPEN, ESCALATION_REQUESTED, RESOLVED] }
-            decision: { type: [string, 'null'], enum: [UPHELD, DISMISSED, null] }
+            version: { type: integer, format: int64 }
+            decision: { type: [string, 'null'], enum: [UPHELD, DISMISSED, PARTIAL, NO_ACTION, null] }
             decisionNote: { type: [string, 'null'] }
             createdAt: { type: string, format: date-time }
             resolvedAt: { type: [string, 'null'], format: date-time }
@@ -3032,7 +2781,7 @@ components:
             required: [eventType, occurredAt]
             properties:
               eventType: { type: string, enum: [CREATED, ESCALATION_REQUESTED, REPLIED, RESOLVED] }
-              actorUserId: { type: [string, 'null'], format: uuid }
+              actorRole: { type: [string, 'null'], enum: [CUSTOMER, EXECUTOR, PARTNER, ADMIN, null] }
               occurredAt: { type: string, format: date-time }
     HomeServiceNotificationPage:
       type: object
@@ -3180,62 +2929,6 @@ components:
       properties:
         action: { type: string, enum: [ACCEPT, REJECT] }
         note: { type: string, maxLength: 500 }
-        expectedVersion: { type: integer, format: int64, minimum: 0 }
-    HomeServiceDispute:
-      type: object
-      required: [id, bookingId, kind, description, status, createdAt, version]
-      properties:
-        id: { type: string, format: uuid }
-        bookingId: { type: string, format: uuid }
-        kind: { type: string, enum: [QUALITY, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, WARRANTY, OTHER] }
-        description: { type: string, maxLength: 2000 }
-        status: { type: string, enum: [OPEN, RESOLVED] }
-        resolution: { type: string, nullable: true, enum: [CUSTOMER_FAVOR, PARTNER_FAVOR, PARTIAL, NO_ACTION] }
-        resolutionNote: { type: string, nullable: true, maxLength: 2000 }
-        createdAt: { type: string, format: date-time }
-        resolvedAt: { type: string, format: date-time, nullable: true }
-        version: { type: integer, format: int64 }
-    HomeServiceDisputeDetail:
-      type: object
-      required: [dispute, messages, history]
-      properties:
-        dispute: { $ref: '#/components/schemas/HomeServiceDispute' }
-        messages:
-          type: array
-          items:
-            type: object
-            required: [id, authorRole, body, createdAt]
-            properties:
-              id: { type: integer, format: int64 }
-              authorRole: { type: string, enum: [CUSTOMER, EXECUTOR, PARTNER, ADMIN] }
-              body: { type: string, maxLength: 2000 }
-              createdAt: { type: string, format: date-time }
-        history:
-          type: array
-          items:
-            type: object
-            required: [actorRole, action, occurredAt]
-            properties:
-              actorRole: { type: string }
-              action: { type: string, enum: [OPENED, MESSAGE, RESOLVED] }
-              occurredAt: { type: string, format: date-time }
-    OpenHomeServiceDispute:
-      type: object
-      required: [kind, description]
-      properties:
-        kind: { type: string, enum: [QUALITY, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, WARRANTY, OTHER] }
-        description: { type: string, minLength: 1, maxLength: 2000 }
-    HomeServiceDisputeReply:
-      type: object
-      required: [body]
-      properties:
-        body: { type: string, minLength: 1, maxLength: 2000 }
-    ResolveHomeServiceDispute:
-      type: object
-      required: [resolution, note, expectedVersion]
-      properties:
-        resolution: { type: string, enum: [CUSTOMER_FAVOR, PARTNER_FAVOR, PARTIAL, NO_ACTION] }
-        note: { type: string, minLength: 3, maxLength: 2000 }
         expectedVersion: { type: integer, format: int64, minimum: 0 }
     HomeServicePhoto:
       type: object

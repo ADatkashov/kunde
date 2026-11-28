@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.UUID;
 import kz.kunde.platform.ApiException;
 import kz.kunde.platform.authz.AdminGrants;
+import kz.kunde.platform.support.SupportCaseDirectory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -47,10 +48,12 @@ class HomeServicesAdminDashboardController {
 
     private final JdbcTemplate db;
     private final AdminGrants grants;
+    private final SupportCaseDirectory supportCases;
 
-    HomeServicesAdminDashboardController(JdbcTemplate db, AdminGrants grants) {
+    HomeServicesAdminDashboardController(JdbcTemplate db, AdminGrants grants, SupportCaseDirectory supportCases) {
         this.db = db;
         this.grants = grants;
+        this.supportCases = supportCases;
     }
 
     @GetMapping
@@ -99,10 +102,7 @@ class HomeServicesAdminDashboardController {
                 from marketplace.home_service_reviews r join marketplace.booking_venues v on v.id = r.venue_id
                 where r.status = 'PUBLISHED' and r.created_at >= ? and r.created_at < ? and (?::uuid is null or v.city_id = ?::uuid)
                 """, a);
-        long openDisputes = db.queryForObject("select count(*) from marketplace.home_service_disputes d join marketplace.booking_venues v on v.id = d.venue_id where d.status = 'OPEN' and (?::uuid is null or v.city_id = ?::uuid)",
-                Long.class, city, city);
-        long disputes = db.queryForObject("select count(*) from marketplace.home_service_disputes d join marketplace.booking_venues v on v.id = d.venue_id where d.created_at >= ? and d.created_at < ? and (?::uuid is null or v.city_id = ?::uuid)",
-                Long.class, a);
+        var caseStats = supportCases.homeCaseStats(city, since, until);
         Double assign = db.queryForObject("""
                 select (avg(extract(epoch from (first_assignment - created_at))) / 60)::float8 from (
                     select b.created_at, (select min(e.occurred_at) from transactions.booking_events e
@@ -121,26 +121,32 @@ class HomeServicesAdminDashboardController {
                 + " order by b.created_at desc, b.id limit 10",
                 (rs, n) -> new Recent(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getString(4), rs.getString(5), rs.getLong(6),
                         rs.getObject(7, OffsetDateTime.class)), a);
-        var problems = db.query("""
-                select b.id, b.booking_number, 'OPEN_DISPUTE' as reason, d.created_at as since
-                from marketplace.home_service_disputes d join transactions.bookings b on b.id = d.booking_id
-                     join marketplace.booking_venues dv on dv.id = d.venue_id
-                where d.status = 'OPEN' and (?::uuid is null or dv.city_id = ?::uuid)
-                union all
+        var problems = new java.util.ArrayList<Problem>();
+        var caseOrders = supportCases.openHomeCaseOrders(city, 20);
+        if (!caseOrders.isEmpty()) {
+            var numbers = new java.util.HashMap<UUID, String>();
+            String ids = caseOrders.stream().map(order -> order.orderId().toString()).collect(java.util.stream.Collectors.joining(",", "{", "}"));
+            db.query("select id, booking_number from transactions.bookings where id = any(?::uuid[])",
+                    rs -> { numbers.put(rs.getObject(1, UUID.class), rs.getString(2)); }, ids);
+            caseOrders.forEach(order -> problems.add(new Problem(order.orderId(), numbers.get(order.orderId()), "OPEN_DISPUTE", order.since())));
+        }
+        problems.addAll(db.query("""
                 select b.id, b.booking_number, 'UNASSIGNED_SOON', b.starts_at
                 from transactions.bookings b join marketplace.booking_venues v on v.id = b.venue_id
                 where b.category = 'CLEANING' and b.status = 'CONFIRMED' and b.master_id is null
                   and b.starts_at < now() + interval '24 hours' and (?::uuid is null or v.city_id = ?::uuid)
                 order by 4 limit 20
                 """, (rs, n) -> new Problem(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getObject(4, OffsetDateTime.class)),
-                city, city, city, city);
+                city, city));
+        problems.sort(java.util.Comparator.comparing(Problem::since));
+        var topProblems = List.copyOf(problems.subList(0, Math.min(20, problems.size())));
 
         Number avgCheck = (Number) row.get("avg_check");
         var kpi = new Kpi(partners, masters, ((Number) row.get("new_orders")).longValue(), ((Number) row.get("active")).longValue(),
                 ((Number) row.get("completed")).longValue(), ((Number) row.get("cancelled")).longValue(),
                 avgCheck == null ? null : Math.round(avgCheck.doubleValue()), ((Number) row.get("gmv")).longValue(),
                 rating.get("average") == null ? null : ((Number) rating.get("average")).doubleValue(), ((Number) rating.get("total")).longValue(),
-                openDisputes, disputes, assign, null);
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Dashboard(start, end, city, kpi, days, services, recent, problems));
+                caseStats.open(), caseStats.inPeriod(), assign, null);
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new Dashboard(start, end, city, kpi, days, services, recent, topProblems));
     }
 }

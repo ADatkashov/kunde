@@ -276,8 +276,7 @@ class _FakeBackend {
       keys[key] = record['id'] as String;
       return _json(record, 201);
     }
-    if (path.startsWith('home-services/bookings/') &&
-        path.endsWith('/disputes')) {
+    if (path.startsWith('home-services/bookings/') && path.endsWith('/cases')) {
       return _json([]);
     }
     if (path.startsWith('home-services/bookings/') &&

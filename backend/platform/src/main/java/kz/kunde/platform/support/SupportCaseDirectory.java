@@ -20,24 +20,43 @@ public interface SupportCaseDirectory {
     record CaseEvent(String eventType, UUID actorUserId, OffsetDateTime occurredAt) {}
 
     enum OrderCaseKind { COMPLAINT, WARRANTY }
-    enum OrderCaseReason { SERVICE_NOT_DELIVERED, QUALITY, DAMAGE, CONDUCT, OTHER, DEFECT_RETURNED }
+    /** Reasons are chosen by the product (Home Services decides which are allowed at which order stage); Support only stores them. */
+    enum OrderCaseReason { SERVICE_NOT_DELIVERED, QUALITY, DAMAGE, CONDUCT, NO_SHOW, INCOMPLETE_WORK, UNAGREED_EXTRA_COST, OTHER, DEFECT_RETURNED }
     enum OrderCaseRole { CUSTOMER, PARTNER, EXECUTOR, ADMIN }
-    enum OrderCaseDecision { UPHELD, DISMISSED }
+    /** UPHELD = in favour of the customer, DISMISSED = in favour of the partner. A decision is a record: it never moves money or order status. */
+    enum OrderCaseDecision { UPHELD, DISMISSED, PARTIAL, NO_ACTION }
 
     record HomeOrder(UUID id, UUID partner) {}
 
+    /** {@code version} grows with every reply and decision, so a decision made on a stale screen can be refused. */
     record OrderCase(UUID id, UUID orderId, OrderCaseKind kind, OrderCaseReason reason, String description, String status,
-                     OrderCaseDecision decision, String decisionNote, OffsetDateTime createdAt, OffsetDateTime resolvedAt) {}
+                     OrderCaseDecision decision, String decisionNote, OffsetDateTime createdAt, OffsetDateTime resolvedAt, long version) {}
 
     record OrderCaseOpened(OrderCase item, boolean created) {}
 
     record OrderCaseMessage(UUID id, OrderCaseRole role, String message, OffsetDateTime createdAt) {}
 
+    /** {@code created} is false for an idempotent replay, so callers notify only once. */
+    record OrderCaseReplied(OrderCaseMessage message, boolean created) {}
+
+    /** {@code changed} is false when the same decision is repeated. */
+    record OrderCaseDecided(OrderCase item, boolean changed) {}
+
     record OrderCaseSummary(OrderCase item, boolean unread) {}
 
-    record OrderCaseDetail(OrderCase item, List<OrderCaseMessage> messages, List<CaseEvent> history) {}
+    /** Audit entry without user ids: participants see roles and times only. */
+    record OrderCaseEvent(String eventType, OrderCaseRole actorRole, OffsetDateTime occurredAt) {}
 
-    OrderCaseOpened openHomeCase(HomeOrder order, UUID owner, String key, OrderCaseKind kind, OrderCaseReason reason, String description);
+    record OrderCaseDetail(OrderCase item, List<OrderCaseMessage> messages, List<OrderCaseEvent> history) {}
+
+    record HomeCaseQuery(String status, OrderCaseKind kind, OrderCaseReason reason, UUID city, OffsetDateTime from, OffsetDateTime to, String text) {}
+    record HomeCaseStats(long open, long inPeriod) {}
+    record HomeCaseProblem(UUID orderId, OffsetDateTime since) {}
+
+    OrderCaseOpened openHomeCase(HomeOrder order, UUID city, UUID owner, String key, OrderCaseKind kind, OrderCaseReason reason, String description);
+
+    /** True when the owner already used this Idempotency-Key for any case, so a replay is judged by Support, not by the order stage. */
+    boolean homeCaseKeyUsed(UUID owner, String key);
 
     Set<HomeOrder> homeOrdersWithCases(List<HomeOrder> orders);
 
@@ -47,9 +66,17 @@ public interface SupportCaseDirectory {
 
     OrderCase homeCaseSummary(HomeOrder order, UUID caseId);
 
-    OrderCaseMessage replyHomeCase(HomeOrder order, UUID caseId, UUID actor, OrderCaseRole role, String key, String message);
+    OrderCaseReplied replyHomeCase(HomeOrder order, UUID caseId, UUID actor, OrderCaseRole role, String key, String message);
 
-    OrderCase decideHomeCase(HomeOrder order, UUID caseId, UUID actor, OrderCaseDecision decision, String note);
+    OrderCaseDecided decideHomeCase(HomeOrder order, UUID caseId, UUID actor, OrderCaseDecision decision, String note, long expectedVersion);
+
+    /** Platform-wide queue of Home Services cases: open first, oldest first. The caller authorizes (platform grant). */
+    List<OrderCase> homeCaseQueue(HomeCaseQuery query, int limit, int offset);
+
+    HomeCaseStats homeCaseStats(UUID city, OffsetDateTime from, OffsetDateTime to);
+
+    /** Orders with an open case, oldest first. */
+    List<HomeCaseProblem> openHomeCaseOrders(UUID city, int limit);
 
     /** Open cases first, then newest first; at most {@code limit} rows. */
     List<Case> list(Subject subject, int limit);

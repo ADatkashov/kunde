@@ -21,3 +21,5 @@ Extraction (2026-11-24): [ADR-025](ADR-025-gradual-service-extraction.md) (PROPO
 Flowers & Gifts (2026-11-27): [ADR-026](ADR-026-flowers-gifts-domain.md) (ACCEPTED 2026-11-27) — выделение цветов и подарков из вертикали Food в отдельный домен `flowers`; план из шести PR, шаг 1 (модуль и флаг `FLOWERS_ENABLED`) выполнен.
 
 Selective CI (2026-11-27): [ADR-027](ADR-027-product-based-selective-ci.md) (PROPOSED) — выборочный CI по затронутым продуктам и модулям (`scripts/ci/detect_affected.py`), fail-safe FULL; детектор пока не подключён к workflow.
+
+Единая система обращений (2026-11-28): [ADR-028](ADR-028-single-case-system-support-cases.md) — `support.cases` владеет обращениями и спорами всех продуктов, Home Services владеет только продуктовыми правилами; V82 `home_service_disputes` перенесена миграцией V86.

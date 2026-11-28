@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * H7: disputes and warranty claims over HTTP against PostgreSQL: who may open and read, eligibility by order stage, idempotency,
- * participant replies, scoped Admin decision with audit, and that the decision never changes order status. Synthetic data; rolls back. Run alone: ./gradlew :app:test --tests 'kz.kunde.homeservices.HomeServicesDisputesIntegrationTest'.
+ * participant replies, scoped Admin decision with audit, and that the decision never changes order status. Synthetic data; rolls back. Run alone: ./gradlew :app:test --tests 'kz.kunde.homeservices.HomeServicesCasesIntegrationTest'.
  */
 @Transactional
 @SpringBootTest(properties = {
@@ -50,7 +50,7 @@ import org.springframework.transaction.annotation.Transactional;
         "app.security.authenticated-rate-limit.requests=100000"
 })
 @AutoConfigureMockMvc
-class HomeServicesDisputesIntegrationTest {
+class HomeServicesCasesIntegrationTest {
     static final String CUSTOMER_PHONE = "+77000000433";
 
     @Autowired MockMvc http;
@@ -133,7 +133,11 @@ class HomeServicesDisputesIntegrationTest {
     }
 
     private ResultActions call(String method, String path, String token, String json) throws Exception {
-        var request = "POST".equals(method) ? post(path) : get(path);
+        var request = switch (method) {
+            case "POST" -> post(path);
+            case "PUT" -> org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put(path);
+            default -> get(path);
+        };
         request.contentType(MediaType.APPLICATION_JSON);
         if (json != null) { request.content(json); }
         if (token != null) { request.header("Authorization", "Bearer " + token); }
@@ -208,58 +212,84 @@ class HomeServicesDisputesIntegrationTest {
         return booking;
     }
 
-    private String customerPath(String booking) { return "/api/v1/home-services/bookings/" + booking + "/disputes"; }
-    private String executorPath(String booking) { return "/api/v1/executor/home-services/jobs/" + booking + "/disputes"; }
-    private String partnerPath(UUID partner, String booking) { return "/api/v1/partner/partners/" + partner + "/home-services/orders/" + booking + "/disputes"; }
-    private String adminPath(String booking) { return "/api/v1/admin/home-services/orders/" + booking + "/disputes"; }
+    private String customerPath(String booking) { return "/api/v1/home-services/bookings/" + booking + "/cases"; }
+    private String executorPath(String booking) { return "/api/v1/executor/home-services/jobs/" + booking + "/cases"; }
+    private String partnerPath(UUID partner, String booking) { return "/api/v1/partner/partners/" + partner + "/home-services/orders/" + booking + "/cases"; }
+    private String adminPath(String booking) { return "/api/v1/admin/home-services/orders/" + booking + "/cases"; }
 
-    private ResultActions open(String token, String booking, String key, String kind, String text) throws Exception {
+    /** Opens a case for a reason; a warranty claim is the DEFECT_RETURNED reason of the WARRANTY kind. */
+    private ResultActions open(String token, String booking, String key, String reason, String text) throws Exception {
+        String kind = "DEFECT_RETURNED".equals(reason) ? "WARRANTY" : "COMPLAINT";
         return http.perform(post(customerPath(booking)).header("Authorization", "Bearer " + token).header("Idempotency-Key", key)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"" + kind + "\",\"description\":\"" + text + "\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"" + kind + "\",\"reason\":\"" + reason + "\",\"description\":\"" + text + "\"}"));
+    }
+
+    private ResultActions reply(String path, String token, String text) throws Exception {
+        return http.perform(post(path).header("Authorization", "Bearer " + token).header("Idempotency-Key", UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"" + text + "\"}"));
+    }
+
+    private String key() { return UUID.randomUUID().toString(); }
+
+    private int notified(String kind, String id) {
+        return db.queryForObject("select count(*) from marketplace.home_service_notifications where kind = ? and subject_id = ?::uuid", Integer.class, kind, id);
     }
 
     // ---- tests
 
     @Test
     void onlyTheOwnerOpensAndEligibilityFollowsTheOrderStage() throws Exception {
-        String booking = assignedOrder("disputes-order-0000000000001");
-        String key = UUID.randomUUID().toString();
+        String booking = assignedOrder("cases-order-00000000000001");
+        String key = key();
 
         call("POST", customerPath(booking), null, "{}").andExpect(status().isUnauthorized());
         open(otherCustomer, booking, key, "QUALITY", "Грязно").andExpect(status().isNotFound());
-        open(customer, booking, key, "QUALITY", "Грязно").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_NOT_ALLOWED"));
-        open(customer, booking, key, "WARRANTY", "Течёт").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_NOT_ALLOWED"));
+        open(customer, booking, key, "QUALITY", "Грязно").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CASE_NOT_ALLOWED"));
+        open(customer, booking, key, "DEFECT_RETURNED", "Течёт").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CASE_NOT_ALLOWED"));
         open(customer, booking, key, "NO_SHOW", "Мастер не пришёл").andExpect(status().isConflict()); // slot is still in the future
         open(customer, booking, key, "OTHER", "").andExpect(status().isBadRequest());
         open(customer, booking, key, "OTHER", "x".repeat(2001)).andExpect(status().isBadRequest());
+        http.perform(post(customerPath(booking)).header("Authorization", "Bearer " + customer).header("Idempotency-Key", key)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"kind\":\"WARRANTY\",\"reason\":\"QUALITY\",\"description\":\"x\"}")).andExpect(status().isBadRequest());
 
         // a slot that started long ago without the master arriving
         db.update("update transactions.bookings set starts_at = now() - interval '3 hours', ends_at = now() - interval '2 hours' where id = ?::uuid", booking);
-        open(customer, booking, key, "NO_SHOW", "Мастер не пришёл").andExpect(status().isCreated())
-                .andExpect(jsonPath("$.dispute.status").value("OPEN")).andExpect(jsonPath("$.history[0].action").value("OPENED"));
+        String noShow = JsonPath.read(body(open(customer, booking, key, "NO_SHOW", "Мастер не пришёл").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("OPEN")).andExpect(jsonPath("$.version").value(0))), "$.id");
+        call("GET", customerPath(booking) + "/" + noShow, customer, null).andExpect(jsonPath("$.history[0].eventType").value("CREATED"))
+                .andExpect(jsonPath("$.history[0].actorRole").value("CUSTOMER")).andExpect(jsonPath("$.history[0].actorUserId").doesNotExist());
         db.update("update transactions.bookings set status = 'IN_PROGRESS' where id = ?::uuid", booking);
-        open(customer, booking, UUID.randomUUID().toString(), "QUALITY", "Грязно").andExpect(status().isCreated());
+        open(customer, booking, key(), "QUALITY", "Грязно").andExpect(status().isCreated());
         completed(booking);
-        open(customer, booking, UUID.randomUUID().toString(), "WARRANTY", "Течёт").andExpect(status().isCreated());
+        open(customer, booking, key(), "DEFECT_RETURNED", "Течёт").andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("WARRANTY"));
     }
 
     @Test
-    void repeatedOpenIsIdempotentAndOneOpenDisputePerKind() throws Exception {
-        String booking = completed(assignedOrder("disputes-order-0000000000002"));
-        String key = UUID.randomUUID().toString();
-        String first = JsonPath.read(body(open(customer, booking, key, "QUALITY", "Плохо помыли").andExpect(status().isCreated())), "$.dispute.id");
-        open(customer, booking, key, "QUALITY", "Плохо помыли").andExpect(status().isOk()).andExpect(jsonPath("$.dispute.id").value(first));
-        open(customer, booking, key, "QUALITY", "Другой текст").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_IDEMPOTENCY_CONFLICT"));
-        open(customer, booking, UUID.randomUUID().toString(), "QUALITY", "Ещё раз").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_ALREADY_OPEN"));
-        assertThat(db.queryForObject("select count(*) from marketplace.home_service_disputes where booking_id = ?::uuid", Integer.class, booking)).isEqualTo(1);
+    void repeatedOpenIsIdempotentOneOpenCasePerReasonAndThreeOpenPerOrder() throws Exception {
+        String booking = completed(assignedOrder("cases-order-00000000000002"));
+        String key = key();
+        String first = JsonPath.read(body(open(customer, booking, key, "QUALITY", "Плохо помыли").andExpect(status().isCreated())), "$.id");
+        open(customer, booking, key, "QUALITY", "Плохо помыли").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(first));
+        open(customer, booking, key, "QUALITY", "Другой текст").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("IDEMPOTENCY_KEY_REUSED"));
+        open(customer, booking, key(), "QUALITY", "Ещё раз").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CASE_ALREADY_OPEN"));
+        assertThat(db.queryForObject("select count(*) from support.cases where home_booking_id = ?::uuid", Integer.class, booking)).isEqualTo(1);
+        assertThat(notified("DISPUTE_OPENED", first)).isEqualTo(2); // partner and master, once despite the replay
+
+        open(customer, booking, key(), "DAMAGE", "Царапина").andExpect(status().isCreated());
+        open(customer, booking, key(), "CONDUCT", "Грубость").andExpect(status().isCreated());
+        open(customer, booking, key(), "OTHER", "Четвёртое").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CASE_LIMIT_REACHED"));
+        // the idempotent replay still works at the limit and after the order stage changed
+        db.update("update transactions.bookings set status = 'CONFIRMED' where id = ?::uuid", booking);
+        open(customer, booking, key(), "SERVICE_NOT_DELIVERED", "Не оказана").andExpect(status().isConflict()); // a new case is judged by the stage
+        open(customer, booking, key, "QUALITY", "Плохо помыли").andExpect(status().isOk()).andExpect(jsonPath("$.id").value(first));
     }
 
     @Test
     void participantsSeeTheirOrdersAndStrangersDoNot() throws Exception {
-        String booking = completed(assignedOrder("disputes-order-0000000000003"));
-        String id = JsonPath.read(body(open(customer, booking, UUID.randomUUID().toString(), "INCOMPLETE_WORK", "Не закончили").andExpect(status().isCreated())), "$.dispute.id");
+        String booking = completed(assignedOrder("cases-order-00000000000003"));
+        String id = JsonPath.read(body(open(customer, booking, key(), "INCOMPLETE_WORK", "Не закончили").andExpect(status().isCreated())), "$.id");
 
-        call("GET", customerPath(booking) + "/" + id, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$.dispute.kind").value("INCOMPLETE_WORK"));
+        call("GET", customerPath(booking) + "/" + id, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$.item.reason").value("INCOMPLETE_WORK"));
         call("GET", customerPath(booking), otherCustomer, null).andExpect(status().isNotFound());
         call("GET", executorPath(booking) + "/" + id, executor, null).andExpect(status().isOk());
         call("GET", executorPath(booking), plain, null).andExpect(status().isNotFound());           // not the assigned master
@@ -277,61 +307,78 @@ class HomeServicesDisputesIntegrationTest {
     }
 
     @Test
-    void repliesAreRecordedForEveryParticipantAndOpenOnly() throws Exception {
-        String booking = completed(assignedOrder("disputes-order-0000000000004"));
-        String id = JsonPath.read(body(open(customer, booking, UUID.randomUUID().toString(), "UNAGREED_EXTRA_COST", "Взяли лишнее").andExpect(status().isCreated())), "$.dispute.id");
-        call("POST", partnerPath(partnerA, booking) + "/" + id + "/messages", owner, "{\"body\":\"Проверим смету\"}").andExpect(status().isOk());
-        call("POST", executorPath(booking) + "/" + id + "/messages", executor, "{\"body\":\"Работа была согласована устно\"}").andExpect(status().isOk());
-        call("POST", customerPath(booking) + "/" + id + "/messages", customer, "{\"body\":\"Письменного согласия не было\"}").andExpect(status().isOk());
-        call("POST", customerPath(booking) + "/" + id + "/messages", customer, "{\"body\":\"\"}").andExpect(status().isBadRequest());
-        call("POST", customerPath(booking) + "/" + id + "/messages", otherCustomer, "{\"body\":\"чужой\"}").andExpect(status().isNotFound());
-        call("POST", adminPath(booking) + "/" + id + "/messages", ops, "{\"body\":\"Запрошена смета\"}").andExpect(status().isOk())
-                .andExpect(jsonPath("$.messages.length()").value(4)).andExpect(jsonPath("$.messages[0].authorRole").value("PARTNER"))
-                .andExpect(jsonPath("$.messages[3].authorRole").value("ADMIN"));
+    void repliesAreRecordedForEveryParticipantOpenOnlyAndNotifiedOnce() throws Exception {
+        String booking = completed(assignedOrder("cases-order-00000000000004"));
+        String id = JsonPath.read(body(open(customer, booking, key(), "UNAGREED_EXTRA_COST", "Взяли лишнее").andExpect(status().isCreated())), "$.id");
+        reply(partnerPath(partnerA, booking) + "/" + id + "/replies", owner, "Проверим смету").andExpect(status().isOk()).andExpect(jsonPath("$.role").value("PARTNER"));
+        reply(executorPath(booking) + "/" + id + "/replies", executor, "Работа была согласована устно").andExpect(status().isOk());
+        reply(customerPath(booking) + "/" + id + "/replies", customer, "Письменного согласия не было").andExpect(status().isOk());
+        reply(customerPath(booking) + "/" + id + "/replies", customer, "").andExpect(status().isBadRequest());
+        reply(customerPath(booking) + "/" + id + "/replies", otherCustomer, "чужой").andExpect(status().isNotFound());
+        // the same reply key repeated is a replay: one message, one notification
+        String replayKey = key();
+        for (int i = 0; i < 2; i++) {
+            http.perform(post(adminPath(booking) + "/" + id + "/replies").header("Authorization", "Bearer " + ops).header("Idempotency-Key", replayKey)
+                    .contentType(MediaType.APPLICATION_JSON).content("{\"message\":\"Запрошена смета\"}")).andExpect(status().isOk());
+        }
+        call("GET", adminPath(booking) + "/" + id, ops, null).andExpect(jsonPath("$.messages.length()").value(4))
+                .andExpect(jsonPath("$.messages[0].role").value("PARTNER")).andExpect(jsonPath("$.messages[3].role").value("ADMIN"))
+                .andExpect(jsonPath("$.history.length()").value(5)).andExpect(jsonPath("$.item.version").value(4));
+        // partner, master and customer replies each reach the two other parties; the admin reply (once) reaches all three
+        assertThat(notified("DISPUTE_REPLIED", id)).isEqualTo(2 + 2 + 2 + 3);
     }
 
     @Test
-    void onlyScopedStaffResolvesAndMoneyAndOrderStatusAreUntouched() throws Exception {
-        String booking = completed(assignedOrder("disputes-order-0000000000005"));
+    void onlyScopedStaffDecidesWithAVersionAndMoneyAndOrderStatusAreUntouched() throws Exception {
+        String booking = completed(assignedOrder("cases-order-00000000000005"));
         long version = version(booking);
         String total = db.queryForObject("select price_minor::text from transactions.bookings where id = ?::uuid", String.class, booking);
-        String id = JsonPath.read(body(open(customer, booking, UUID.randomUUID().toString(), "QUALITY", "Грязно").andExpect(status().isCreated())), "$.dispute.id");
-        String resolve = "{\"resolution\":\"CUSTOMER_FAVOR\",\"note\":\"Фото подтверждают\",\"expectedVersion\":0}";
+        String id = JsonPath.read(body(open(customer, booking, key(), "QUALITY", "Грязно").andExpect(status().isCreated())), "$.id");
+        String decide = "{\"decision\":\"UPHELD\",\"note\":\"Фото подтверждают\",\"expectedVersion\":0}";
+        String path = adminPath(booking) + "/" + id + "/decision";
 
-        call("POST", adminPath(booking) + "/" + id + "/resolution", owner, resolve).andExpect(status().isForbidden());
-        call("POST", adminPath(booking) + "/" + id + "/resolution", catalogOnly, resolve).andExpect(status().isForbidden());
-        call("POST", adminPath(booking) + "/" + id + "/resolution", ops, "{\"resolution\":\"CUSTOMER_FAVOR\",\"note\":\"\",\"expectedVersion\":0}").andExpect(status().isBadRequest());
-        call("POST", adminPath(booking) + "/" + id + "/resolution", ops, "{\"resolution\":\"CUSTOMER_FAVOR\",\"note\":\"Фото подтверждают\",\"expectedVersion\":5}")
-                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_VERSION_CONFLICT"));
-        call("POST", adminPath(booking) + "/" + id + "/resolution", ops, resolve).andExpect(status().isOk())
-                .andExpect(jsonPath("$.dispute.status").value("RESOLVED")).andExpect(jsonPath("$.dispute.resolution").value("CUSTOMER_FAVOR"))
-                .andExpect(jsonPath("$.history[1].action").value("RESOLVED"));
-        call("POST", adminPath(booking) + "/" + id + "/resolution", ops, resolve).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DISPUTE_RESOLVED"));
-        call("POST", customerPath(booking) + "/" + id + "/messages", customer, "{\"body\":\"поздно\"}").andExpect(status().isConflict());
+        call("PUT", path, owner, decide).andExpect(status().isForbidden());
+        call("PUT", path, catalogOnly, decide).andExpect(status().isForbidden());
+        call("PUT", path, ops, "{\"decision\":\"UPHELD\",\"note\":\"\",\"expectedVersion\":0}").andExpect(status().isBadRequest());
+        call("PUT", path, ops, "{\"decision\":\"UPHELD\",\"note\":\"Фото подтверждают\"}").andExpect(status().isBadRequest());
+        call("PUT", path, ops, "{\"decision\":\"UPHELD\",\"note\":\"Фото подтверждают\",\"expectedVersion\":5}")
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CASE_VERSION_CONFLICT"));
+        // a reply after the admin loaded the case makes the loaded version stale
+        reply(partnerPath(partnerA, booking) + "/" + id + "/replies", owner, "Ответ партнёра").andExpect(status().isOk());
+        call("PUT", path, ops, decide).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("ORDER_CASE_VERSION_CONFLICT"));
+        String fresh = "{\"decision\":\"PARTIAL\",\"note\":\"Согласовано частично\",\"expectedVersion\":1}";
+        call("PUT", path, ops, fresh).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"))
+                .andExpect(jsonPath("$.decision").value("PARTIAL")).andExpect(jsonPath("$.version").value(2));
+        call("PUT", path, ops, fresh).andExpect(status().isOk()); // identical repeat is a replay
+        call("PUT", path, ops, "{\"decision\":\"DISMISSED\",\"note\":\"Передумали\",\"expectedVersion\":2}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ORDER_CASE_CLOSED"));
+        reply(customerPath(booking) + "/" + id + "/replies", customer, "поздно").andExpect(status().isConflict());
 
         assertThat(statusOf(booking)).isEqualTo("COMPLETED");
         assertThat(version(booking)).isEqualTo(version);
         assertThat(db.queryForObject("select price_minor::text from transactions.bookings where id = ?::uuid", String.class, booking)).isEqualTo(total);
-        assertThat(db.queryForObject("select count(*) from marketplace.home_service_dispute_events where dispute_id = ?::uuid and actor_id = ?::uuid and action = 'RESOLVED'",
+        assertThat(db.queryForObject("select count(*) from support.case_events where case_id = ?::uuid and actor_user_id = ?::uuid and event_type = 'RESOLVED' and actor_role = 'ADMIN'",
                 Integer.class, id, opsUser)).isEqualTo(1);
+        assertThat(notified("DISPUTE_RESOLVED", id)).isEqualTo(3); // customer, partner and master once, not again on the replay
 
-        call("GET", "/api/v1/admin/home-services/disputes?status=RESOLVED", ops, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
-        call("GET", "/api/v1/admin/home-services/disputes?status=OPEN", ops, null).andExpect(jsonPath("$.length()").value(0));
-        call("GET", "/api/v1/admin/home-services/disputes", plain, null).andExpect(status().isForbidden());
+        call("GET", "/api/v1/admin/home-services/cases?status=RESOLVED", ops, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(id));
+        call("GET", "/api/v1/admin/home-services/cases?status=OPEN", ops, null).andExpect(jsonPath("$.length()").value(0));
+        call("GET", "/api/v1/admin/home-services/cases", plain, null).andExpect(status().isForbidden());
+        call("GET", "/api/v1/admin/home-services/cases", catalogOnly, null).andExpect(status().isForbidden());
     }
 
     @Test
     void queueFiltersAndEventsForTheNotificationCentre() throws Exception {
-        String booking = completed(assignedOrder("disputes-order-0000000000007"));
-        String warranty = JsonPath.read(body(open(customer, booking, UUID.randomUUID().toString(), "WARRANTY", "Течёт кран 100%").andExpect(status().isCreated())), "$.dispute.id");
-        open(customer, booking, UUID.randomUUID().toString(), "QUALITY", "Грязно").andExpect(status().isCreated());
-        // Demo venues have no city yet (cities start empty); the filter follows the venue's placement.
-        String city = db.queryForObject("insert into serviceability.cities (code, name, shard_id) values ('dispute-test', 'Synthetic', 'shard-a') returning id::text", String.class);
+        String booking = completed(assignedOrder("cases-order-00000000000007"));
+        String city = db.queryForObject("insert into serviceability.cities (code, name, shard_id) values ('case-test', 'Synthetic', 'shard-a') returning id::text", String.class);
         db.update("update marketplace.booking_venues set city_id = ?::uuid where id = (select venue_id from transactions.bookings where id = ?::uuid)", city, booking);
+        String warranty = JsonPath.read(body(open(customer, booking, key(), "DEFECT_RETURNED", "Течёт кран 100%").andExpect(status().isCreated())), "$.id");
+        open(customer, booking, key(), "QUALITY", "Грязно").andExpect(status().isCreated());
 
-        String queue = "/api/v1/admin/home-services/disputes";
+        String queue = "/api/v1/admin/home-services/cases";
         call("GET", queue, ops, null).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
         call("GET", queue + "?kind=WARRANTY", ops, null).andExpect(jsonPath("$.length()").value(1)).andExpect(jsonPath("$[0].id").value(warranty));
+        call("GET", queue + "?reason=QUALITY", ops, null).andExpect(jsonPath("$.length()").value(1));
         call("GET", queue + "?city=" + city, ops, null).andExpect(jsonPath("$.length()").value(2));
         call("GET", queue + "?city=" + UUID.randomUUID(), ops, null).andExpect(jsonPath("$.length()").value(0));
         call("GET", queue + "?q=" + booking, ops, null).andExpect(jsonPath("$.length()").value(2));
@@ -340,19 +387,25 @@ class HomeServicesDisputesIntegrationTest {
         call("GET", queue + "?from=2999-01-01T00:00:00Z", ops, null).andExpect(jsonPath("$.length()").value(0));
         call("GET", queue + "?to=2999-01-01T00:00:00Z", ops, null).andExpect(jsonPath("$.length()").value(2));
         call("GET", queue + "?kind=BOGUS", ops, null).andExpect(status().isBadRequest());
+        call("GET", queue + "?status=BOGUS", ops, null).andExpect(status().isBadRequest());
 
-        call("POST", partnerPath(partnerA, booking) + "/" + warranty + "/messages", owner, "{\"body\":\"Приедем\"}").andExpect(status().isOk());
-        call("POST", adminPath(booking) + "/" + warranty + "/resolution", ops,
-                "{\"resolution\":\"PARTIAL\",\"note\":\"Согласовано\",\"expectedVersion\":0}").andExpect(status().isOk());
+        reply(partnerPath(partnerA, booking) + "/" + warranty + "/replies", owner, "Приедем").andExpect(status().isOk());
+        call("PUT", adminPath(booking) + "/" + warranty + "/decision", ops, "{\"decision\":\"PARTIAL\",\"note\":\"Согласовано\",\"expectedVersion\":1}").andExpect(status().isOk());
         assertThat(db.queryForList("select event_type from platform.outbox_events where aggregate_id = ?::uuid order by occurred_at, event_id", String.class, warranty))
-                .containsExactlyInAnyOrder("kunde.home_service_dispute.opened", "kunde.home_service_dispute.replied", "kunde.home_service_dispute.resolved");
+                .containsExactlyInAnyOrder("kunde.home_service_case.opened", "kunde.home_service_case.replied", "kunde.home_service_case.resolved");
         assertThat(db.queryForObject("select payload::text from platform.outbox_events where aggregate_id = ?::uuid and event_type like '%opened'", String.class, warranty))
                 .doesNotContain("кран");
     }
 
     @Test
-    void disabledProductHidesDisputes() throws Exception {
-        String booking = completed(assignedOrder("disputes-order-0000000000006"));
+    void supersededDisputeTablesAreFrozen() {
+        assertThatThrownBy(() -> db.update("insert into marketplace.home_service_dispute_messages (dispute_id, author_id, author_role, body) values (gen_random_uuid(), gen_random_uuid(), 'ADMIN', 'x')"))
+                .hasMessageContaining("superseded by support.cases");
+    }
+
+    @Test
+    void disabledProductHidesCases() throws Exception {
+        String booking = completed(assignedOrder("cases-order-00000000000006"));
         toggles.set(UUID.fromString(executorUser), FeatureToggles.Feature.HOME_SERVICES, false, "synthetic switch-off", null);
         call("GET", executorPath(booking), executor, null).andExpect(status().isNotFound());
     }

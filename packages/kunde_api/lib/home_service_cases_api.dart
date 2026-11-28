@@ -6,11 +6,11 @@ import 'partner_api.dart';
 
 class HomeServiceCasesApi {
   const HomeServiceCasesApi(AuthRepository auth)
-    : _auth = auth,
-      _partner = null;
+      : _auth = auth,
+        _partner = null;
   const HomeServiceCasesApi.partner(PartnerApi partner)
-    : _partner = partner,
-      _auth = null;
+      : _partner = partner,
+        _auth = null;
 
   final AuthRepository? _auth;
   final PartnerApi? _partner;
@@ -54,15 +54,25 @@ class HomeServiceCasesApi {
     if (_partner case final partner?) {
       await partner.postMap('$path/replies', body, idempotencyKey: key);
     } else {
-      await _auth!.authorizedJson('POST', '$path/replies', body: body, headers: {'Idempotency-Key': key});
+      await _auth!.authorizedJson('POST', '$path/replies',
+          body: body, headers: {'Idempotency-Key': key});
     }
   }
 
-  Future<void> decide(String path, String decision, String note) async {
+  Future<void> decide(
+    String path,
+    String decision,
+    String note,
+    int expectedVersion,
+  ) async {
     await _auth!.authorizedJson(
       'PUT',
       '$path/decision',
-      body: {'decision': decision, 'note': note},
+      body: {
+        'decision': decision,
+        'note': note,
+        'expectedVersion': expectedVersion,
+      },
     );
   }
 }
