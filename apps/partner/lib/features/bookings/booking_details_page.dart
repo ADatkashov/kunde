@@ -1,5 +1,6 @@
 import 'package:kunde_api/home_service_photos_api.dart';
 import 'package:kunde_ui/home_service_dispute_panel.dart';
+import 'package:kunde_ui/home_service_estimate_panel.dart';
 import 'package:kunde_ui/home_service_photo_panel.dart';
 
 import 'package:flutter/material.dart';
@@ -158,6 +159,15 @@ class _Body extends StatelessWidget {
           path:
               'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/disputes',
           canOpen: false,
+        ),
+      if (booking.category == 'CLEANING')
+        HomeServiceEstimatePanel(
+          key: ValueKey('partner-order-estimates-${booking.id}'),
+          request: (method, path, {body, headers, expected = const {200}}) =>
+              store.ops.api.getJson(path),
+          path:
+              'partner/partners/${store.ops.partnerId}/home-services/orders/${booking.id}/estimates',
+          role: EstimateRole.reader,
         ),
       Card(
         child: Padding(

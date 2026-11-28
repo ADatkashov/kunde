@@ -34,6 +34,9 @@ class _Session implements AuthRepository {
     Map<String, String>? headers,
   }) async {
     if (path.endsWith('/disputes')) return <dynamic>[];
+    if (path.endsWith('/estimates')) {
+      return {'summary': null, 'estimates': <dynamic>[]};
+    }
     calls.add('$method $path');
     if (method == 'POST') {
       if (failActions) throw Exception('conflict');
