@@ -47,6 +47,13 @@ cd backend
 До начала работ можно приложить до шести фото проблемы. Снимки проходят
 декодирование и повторное кодирование. PostgreSQL хранит только метаданные и аудит.
 
+- Executor использует `/api/v1/executor/home-services/jobs/{bookingId}/photos`. Параметр
+  `purpose` при загрузке принимает `BEFORE` после прибытия либо `AFTER` и `EXTRA` в ходе работ.
+- Partner читает фото своего заказа по `/api/v1/partner/partners/{partnerId}/home-services/orders/{bookingId}/photos`.
+- Admin использует `/api/v1/admin/home-services/orders/{bookingId}/photos` с грантом
+  `HOME_SERVICES_OPERATIONS`, ограничиваемым продуктом, городом, организацией и заказом.
+  Выдача ссылки Admin попадает в аудит.
+
 Для локального теста нужен loopback S3 endpoint с синтетическим пользователем,
 который может создавать и удалять тестовые бакеты. При установленной переменной
 `HOME_SERVICES_TEST_S3_ENDPOINT` тест использует только

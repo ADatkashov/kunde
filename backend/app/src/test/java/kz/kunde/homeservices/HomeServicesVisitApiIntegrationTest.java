@@ -151,6 +151,57 @@ class HomeServicesVisitApiIntegrationTest {
                 String.class, photoId)).containsExactly("UPLOAD", "DELETE");
     }
 
+    @Test
+    void reportAccessFollowsTheCurrentAssignmentAndPartnerOrganization() throws Exception {
+        String booking = confirmedBooking();
+        String executorPath = "/api/v1/executor/home-services/jobs/" + booking + "/photos";
+        String customerPath = "/api/v1/home-services/bookings/" + booking + "/photos";
+        String partnerPath = "/api/v1/partner/partners/" + partnerA + "/home-services/orders/" + booking + "/photos";
+        String otherPartnerPath = "/api/v1/partner/partners/" + partnerB + "/home-services/orders/" + booking + "/photos";
+        var image = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image);
+        byte[] bytes = image.toByteArray();
+
+        uploadReport(executorPath, "BEFORE", bytes).andExpect(status().isConflict());
+        stage(booking, "EN_ROUTE", "15", executor).andExpect(status().isOk());
+        stage(booking, "ARRIVED", null, executor).andExpect(status().isOk());
+        uploadReport(executorPath, "AFTER", bytes).andExpect(status().isConflict());
+        String photo = JsonPath.read(body(uploadReport(executorPath, "BEFORE", bytes).andExpect(status().isOk())), "$.id");
+        call("GET", customerPath, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(photo));
+        call("GET", partnerPath, owner, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].purpose").value("BEFORE"));
+        call("GET", otherPartnerPath, stranger, null).andExpect(status().isNotFound());
+
+        String adminPath = "/api/v1/admin/home-services/orders/" + booking + "/photos";
+        UUID admin = UUID.fromString(com.nimbusds.jwt.SignedJWT.parse(staff).getJWTClaimsSet().getSubject());
+        call("GET", adminPath, staff, null).andExpect(status().isForbidden());
+        UUID city = db.queryForObject("insert into serviceability.cities (code, name) values ('h11-city', 'H11 synthetic') returning id", UUID.class);
+        db.update("update marketplace.booking_venues set city_id = ? where id = ?::uuid", city, venueId());
+        db.update("insert into identity.admin_roles (code) values ('h11-photo-operator')");
+        db.update("insert into identity.admin_role_permissions (role_code, permission) values ('h11-photo-operator', 'HOME_SERVICES_OPERATIONS')");
+        UUID assignment = db.queryForObject("""
+                insert into identity.admin_role_assignments
+                    (user_id, role_code, product_code, region_code, organization_id, resource_id, assigned_by)
+                values (?, 'h11-photo-operator', 'HOME_SERVICES', 'WRONG_CITY', ?, ?::uuid, ?) returning id
+                """, UUID.class, admin, partnerA, booking, admin);
+        call("GET", adminPath, staff, null).andExpect(status().isForbidden());
+        db.update("update identity.admin_role_assignments set region_code = 'H11-CITY' where id = ?", assignment);
+        call("GET", adminPath, staff, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(photo));
+        db.update("update identity.admin_role_assignments set revoked_at = now(), revoked_by = ? where id = ?", admin, assignment);
+        call("GET", adminPath, staff, null).andExpect(status().isForbidden());
+
+        long version = db.queryForObject("select version from transactions.bookings where id = ?::uuid", Long.class, booking);
+        call("POST", "/api/v1/executor/home-services/jobs/" + booking + "/decline", executor,
+                "{\"expectedVersion\":" + version + ",\"reason\":\"Synthetic decline\"}").andExpect(status().isNoContent());
+        call("GET", executorPath, executor, null).andExpect(status().isNotFound());
+        call("GET", executorPath + "/" + photo, executor, null).andExpect(status().isNotFound());
+        call("GET", partnerPath, owner, null).andExpect(status().isOk());
+    }
+
+    private ResultActions uploadReport(String path, String purpose, byte[] bytes) throws Exception {
+        return http.perform(post(path).servletPath(path).param("purpose", purpose).contentType("image/png").content(bytes)
+                .header("Authorization", "Bearer " + executor).header("Idempotency-Key", UUID.randomUUID().toString()));
+    }
+
     private String body(ResultActions r) throws Exception { return r.andReturn().getResponse().getContentAsString(); }
 
     private String loginBody(String phone) throws Exception {

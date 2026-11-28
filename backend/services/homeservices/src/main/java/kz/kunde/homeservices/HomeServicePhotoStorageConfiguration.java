@@ -21,14 +21,14 @@ import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 @EnableScheduling
 @ConditionalOnProperty(name = {"app.home-services.enabled", "app.home-services.photos.enabled"}, havingValue = "true")
 class HomeServicePhotoStorageConfiguration {
-    private static final Pattern BOOKING_UPLOAD = Pattern.compile(
-            "/api/v1/home-services/bookings/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/photos");
+    private static final Pattern ORDER_UPLOAD = Pattern.compile(
+            "/api/v1/(?:home-services/bookings|executor/home-services/jobs)/[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}/photos");
 
     @Bean
     @ConditionalOnProperty(name = {"app.booking.enabled", "app.identity.consumer-enabled", "app.auth.phone.enabled"}, havingValue = "true")
     ApiBodyLimitFilter.StreamingRoute homeServicePhotoUploadRoute() {
         return request -> HttpMethod.POST.matches(request.getMethod())
-                && BOOKING_UPLOAD.matcher(request.getServletPath()).matches();
+                && ORDER_UPLOAD.matcher(request.getServletPath()).matches();
     }
 
 

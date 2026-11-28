@@ -38,6 +38,13 @@ CREATE TABLE marketplace.home_service_photo_events (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     photo_id uuid NOT NULL REFERENCES marketplace.home_service_photos(id),
     actor_id uuid NOT NULL,
-    action text NOT NULL CHECK (action IN ('UPLOAD', 'DELETE', 'PUBLISH', 'HIDE')),
+    action text NOT NULL CHECK (action IN ('UPLOAD', 'DELETE', 'PUBLISH', 'HIDE', 'READ')),
     occurred_at timestamptz NOT NULL DEFAULT now()
 );
+
+-- These permissions can now be assigned with a Home Services resource and region scope.
+ALTER TABLE identity.admin_role_permissions DROP CONSTRAINT admin_role_permissions_permission_check;
+ALTER TABLE identity.admin_role_permissions ADD CONSTRAINT admin_role_permissions_permission_check CHECK (permission IN (
+    'PARTNER_VERIFICATION', 'RIDE_VERIFICATION', 'RIDE_OPERATIONS', 'DELIVERY_OPERATIONS', 'AUTO_OPERATIONS',
+    'LEISURE_OPERATIONS', 'HOME_SERVICES_OPERATIONS', 'HOME_SERVICES_CATALOG'
+));
