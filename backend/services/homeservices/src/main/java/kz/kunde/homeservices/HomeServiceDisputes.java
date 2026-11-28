@@ -83,9 +83,9 @@ class HomeServiceDisputes {
         }
         UUID id = UUID.randomUUID();
         db.update("""
-                insert into marketplace.home_service_disputes (id, booking_id, venue_id, partner_id, city_id, opened_by, idempotency_key, kind, description)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, id, booking, scope.venueId(), scope.partnerId(), scope.cityId(), actor.user(), idempotencyKey, kind.name(), text);
+                insert into marketplace.home_service_disputes (id, booking_id, venue_id, partner_id, opened_by, idempotency_key, kind, description)
+                values (?, ?, ?, ?, ?, ?, ?, ?)
+                """, id, booking, scope.venueId(), scope.partnerId(), actor.user(), idempotencyKey, kind.name(), text);
         event(id, actor, "OPENED");
         publish("opened", id, booking, scope, kind.name(), actor);
         return new Created(detail(id, actor, scope), true);
@@ -112,7 +112,7 @@ class HomeServiceDisputes {
             args.add(kind);
         }
         if (city != null) {
-            where.append(" and city_id = ?");
+            where.append(" and venue_id in (select v.id from marketplace.booking_venues v where v.city_id = ?)");
             args.add(city);
         }
         if (from != null) {
