@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import kz.kunde.platform.ApiException;
 import kz.kunde.platform.partner.PartnerDirectory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
  * current master, and the owning partner organization.
  */
 @Service
-@ConditionalOnProperty(name = {"app.home-services.enabled", "app.booking.enabled"}, havingValue = "true")
+// Booking-only like the visit controller that writes to it; the partner directory is looked up lazily for partner staff reads.
+@ConditionalOnProperty(name = "app.booking.enabled", havingValue = "true")
 class HomeServiceNotifications {
     record Item(UUID id, String kind, UUID bookingId, UUID subjectId, OffsetDateTime createdAt, boolean read) {}
     record Page(List<Item> items, long unread) {}
@@ -26,9 +28,9 @@ class HomeServiceNotifications {
     private static final String COLUMNS = "id, kind, booking_id, subject_id, created_at, read_at is not null";
 
     private final JdbcTemplate db;
-    private final PartnerDirectory partners;
+    private final ObjectProvider<PartnerDirectory> partners;
 
-    HomeServiceNotifications(JdbcTemplate db, PartnerDirectory partners) {
+    HomeServiceNotifications(JdbcTemplate db, ObjectProvider<PartnerDirectory> partners) {
         this.db = db;
         this.partners = partners;
     }
@@ -107,7 +109,8 @@ class HomeServiceNotifications {
     }
 
     private void requireStaff(UUID user, UUID partner) {
-        if (!partners.lockActiveStaffOfApprovedPartner(user, partner)) {
+        PartnerDirectory directory = partners.getIfAvailable();
+        if (directory == null || !directory.lockActiveStaffOfApprovedPartner(user, partner)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "PARTNER_NOT_FOUND", "Partner not found");
         }
     }
