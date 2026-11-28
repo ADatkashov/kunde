@@ -8,9 +8,12 @@ DEV на `ae67668ad86fcd8deb1aa49f3710cb1222685e01` (PR #306). V77–V80 при�
 
 **Смета и доп. работы — backend (V83) и панель в четырёх приложениях готовы** ([описание](docs/product/home-services.md)). На устройстве не проверялись. Admin Dashboard: backend KPI и экран «Дом и быт: обзор» готовы (платформенная выручка и время прибытия не показываются — нет достоверных данных). H5: внутренний центр уведомлений — backend (V84), экраны в приложениях ещё не подключены; push (FCM) не проверялся. Колокольчик и список уведомлений подключены в Consumer, Executor, Partner. Дальше: Premium UI по [дополнительным референсам](docs/product/references/README.md) (детали спора, дашборд, очередь споров, смета Consumer), H4/H9, E2E.
 
+**H7 — обращения по выполненным заказам (Codex, #309).** Параллельная реализация в `support.cases` (миграция V85, переименована из V82), экраны «Обращения» в четырёх приложениях. Сосуществует с `home_service_disputes` (V82): два набора экранов споров в карточке заказа. Нужно решение владельца, какую модель оставить, и удаление второй.
+
+
 **H11.** [PR #307](https://github.com/ADatkashov/kunde/pull/307) смержен в main `5b7b1c461c4385542517e494597bf2ed20d97202`. Required CI Gate, PostgreSQL 16, локальный SeaweedFS, Flutter-анализ и тесты прошли. R2 DEV/PROD — BLOCKED до доступа к приватному бакету. Нативная камера и галерея остаются частью H3.
 
-**H10 DEV — BLOCKED по синтетическим ролям.** Локальная HTTP-приёмка прошла. Положительный прогон на Render требует [подготовки тестовых ролей и временного гранта Admin](docs/product/home-services-dev-acceptance.md).
+**H10.** [PR #308](https://github.com/ADatkashov/kunde/pull/308) смержен в `aaf21a1`, включая уточнение точки исторического заказа. Локальная HTTP-приёмка прошла. DEV — BLOCKED по синтетическим ролям. Положительный прогон на Render требует [подготовки тестовых ролей и временного гранта Admin](docs/product/home-services-dev-acceptance.md).
 
 Владельцу: подключить «Required CI Gate» к branch protection по [инструкции](docs/engineering-foundation/branch-protection-required-ci-gate.md) (старые required checks пока не отключать). Проверка: `python3 -m unittest discover -s scripts/ci -p 'test_*.py'`; `cd backend && ./gradlew :services:homeservices:test :app:test --tests 'kz.kunde.homeservices.*'`; `cd apps/executor && flutter test test/features/home_services`.
 

@@ -2628,6 +2628,305 @@ paths:
           description: Marked as read.
         '404':
           description: Not the caller's notification.
+  /home-services/cases/availability:
+    get:
+      operationId: getHomeServiceCasesAvailability
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: The Home Services case workflow is enabled.
+        '404':
+          description: Home Services is unavailable.
+  /executor/home-services/case-orders:
+    get:
+      operationId: listCompletedHomeServiceCaseOrders
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Up to 100 recent completed orders of the linked master that have cases.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, serviceName, startsAt]
+                  properties:
+                    id: { type: string, format: uuid }
+                    serviceName: { type: string }
+                    startsAt: { type: string, format: date-time }
+  /home-services/bookings/{order}/cases:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listCustomerHomeServiceCases
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case summaries for this authorized order, with unread activity.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServiceCaseSummary' }
+    post:
+      operationId: openHomeServiceCase
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HomeServiceCaseOpen' }
+      responses:
+        '201':
+          description: Case opened.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCase' }
+        '200':
+          description: An identical request already opened this case.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCase' }
+        '409':
+          description: An open case already exists or the order is ineligible.
+  /home-services/bookings/{order}/cases/{id}:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getCustomerHomeServiceCase
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case, replies and audit history. Activity is marked read for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseDetail' }
+  /home-services/bookings/{order}/cases/{id}/replies:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: replyAsCustomerInHomeServiceCase
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HomeServiceCaseReply' }
+      responses:
+        '200':
+          description: Recorded reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseMessage' }
+        '409':
+          description: The case is closed or the key was reused for a different reply.
+  /executor/home-services/jobs/{order}/cases:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listExecutorHomeServiceCases
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case summaries for this authorized order, with unread activity.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServiceCaseSummary' }
+  /executor/home-services/jobs/{order}/cases/{id}:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getExecutorHomeServiceCase
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case, replies and audit history. Activity is marked read for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseDetail' }
+  /executor/home-services/jobs/{order}/cases/{id}/replies:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: replyAsExecutorInHomeServiceCase
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HomeServiceCaseReply' }
+      responses:
+        '200':
+          description: Recorded reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseMessage' }
+        '409':
+          description: The case is closed or the key was reused for a different reply.
+  /partner/partners/{partner}/home-services/orders/{order}/cases:
+    parameters:
+      - { name: partner, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listPartnerHomeServiceCases
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case summaries for this authorized order, with unread activity.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServiceCaseSummary' }
+  /partner/partners/{partner}/home-services/orders/{order}/cases/{id}:
+    parameters:
+      - { name: partner, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getPartnerHomeServiceCase
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case, replies and audit history. Activity is marked read for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseDetail' }
+  /partner/partners/{partner}/home-services/orders/{order}/cases/{id}/replies:
+    parameters:
+      - { name: partner, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: replyAsPartnerInHomeServiceCase
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HomeServiceCaseReply' }
+      responses:
+        '200':
+          description: Recorded reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseMessage' }
+        '409':
+          description: The case is closed or the key was reused for a different reply.
+  /admin/home-services/orders/{order}/cases:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: listAdminHomeServiceCases
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case summaries for this authorized order, with unread activity.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/HomeServiceCaseSummary' }
+  /admin/home-services/orders/{order}/cases/{id}:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getAdminHomeServiceCase
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Case, replies and audit history. Activity is marked read for the caller.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseDetail' }
+  /admin/home-services/orders/{order}/cases/{id}/replies:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: replyAsAdminInHomeServiceCase
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 64 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HomeServiceCaseReply' }
+      responses:
+        '200':
+          description: Recorded reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCaseMessage' }
+        '409':
+          description: The case is closed or the key was reused for a different reply.
+  /admin/home-services/orders/{order}/cases/{id}/decision:
+    parameters:
+      - { name: order, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: decideHomeServiceCase
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/HomeServiceCaseDecision' }
+      responses:
+        '200':
+          description: Decision recorded. The order status and price are preserved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeServiceCase' }
+
 components:
   parameters:
     RideId:
@@ -2673,6 +2972,68 @@ components:
           schema:
             $ref: '#/components/schemas/ApiError'
   schemas:
+    HomeServiceCaseOpen:
+      type: object
+      required: [kind, reason, description]
+      properties:
+        kind: { type: string, enum: [COMPLAINT, WARRANTY] }
+        reason: { type: string, enum: [SERVICE_NOT_DELIVERED, QUALITY, DAMAGE, CONDUCT, OTHER, DEFECT_RETURNED] }
+        description: { type: string, minLength: 1, maxLength: 2000 }
+    HomeServiceCaseReply:
+      type: object
+      required: [message]
+      properties:
+        message: { type: string, minLength: 1, maxLength: 2000 }
+    HomeServiceCaseDecision:
+      type: object
+      required: [decision, note]
+      properties:
+        decision: { type: string, enum: [UPHELD, DISMISSED] }
+        note: { type: string, minLength: 1, maxLength: 2000 }
+    HomeServiceCase:
+      allOf:
+        - $ref: '#/components/schemas/HomeServiceCaseOpen'
+        - type: object
+          required: [id, orderId, status, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            orderId: { type: string, format: uuid }
+            status: { type: string, enum: [OPEN, ESCALATION_REQUESTED, RESOLVED] }
+            decision: { type: [string, 'null'], enum: [UPHELD, DISMISSED, null] }
+            decisionNote: { type: [string, 'null'] }
+            createdAt: { type: string, format: date-time }
+            resolvedAt: { type: [string, 'null'], format: date-time }
+    HomeServiceCaseSummary:
+      type: object
+      required: [item, unread]
+      properties:
+        item: { $ref: '#/components/schemas/HomeServiceCase' }
+        unread: { type: boolean }
+    HomeServiceCaseMessage:
+      type: object
+      required: [id, role, message, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        role: { type: string, enum: [CUSTOMER, EXECUTOR, PARTNER, ADMIN] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+    HomeServiceCaseDetail:
+      type: object
+      required: [item, messages, history]
+      properties:
+        item: { $ref: '#/components/schemas/HomeServiceCase' }
+        messages:
+          type: array
+          items: { $ref: '#/components/schemas/HomeServiceCaseMessage' }
+        history:
+          type: array
+          items:
+            type: object
+            required: [eventType, occurredAt]
+            properties:
+              eventType: { type: string, enum: [CREATED, ESCALATION_REQUESTED, REPLIED, RESOLVED] }
+              actorUserId: { type: [string, 'null'], format: uuid }
+              occurredAt: { type: string, format: date-time }
     HomeServiceNotificationPage:
       type: object
       required: [items, unread]
@@ -2881,7 +3242,7 @@ components:
       required: [id, purpose, contentType, byteSize, width, height, createdAt, moderation]
       properties:
         id: { type: string, format: uuid }
-        purpose: { type: string, enum: [PROBLEM, BEFORE, AFTER, EXTRA, GALLERY, REVIEW] }
+        purpose: { type: string, enum: [PROBLEM, BEFORE, AFTER, EXTRA, GALLERY, REVIEW, EVIDENCE] }
         contentType: { type: string, enum: [image/jpeg, image/png] }
         byteSize: { type: integer, minimum: 1, maximum: 8388608 }
         width: { type: integer, minimum: 1, maximum: 6000 }

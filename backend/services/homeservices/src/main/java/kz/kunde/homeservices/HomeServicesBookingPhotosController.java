@@ -70,7 +70,7 @@ class HomeServicesBookingPhotosController {
     ResponseEntity<Photo> uploadReport(@AuthenticationPrincipal Jwt principal, @PathVariable UUID bookingId,
             @RequestParam Purpose purpose, @RequestHeader("Idempotency-Key") UUID idempotencyKey, HttpServletRequest request)
             throws IOException {
-        if (purpose == Purpose.PROBLEM || purpose == Purpose.GALLERY || purpose == Purpose.REVIEW) {
+        if (purpose != Purpose.BEFORE && purpose != Purpose.AFTER && purpose != Purpose.EXTRA) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "PHOTO_PURPOSE_INVALID", "Select BEFORE, AFTER or EXTRA");
         }
         return upload(new Actor(user(principal), Role.EXECUTOR, null), bookingId, purpose, idempotencyKey, request);

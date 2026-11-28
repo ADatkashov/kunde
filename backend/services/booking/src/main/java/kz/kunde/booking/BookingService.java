@@ -269,6 +269,20 @@ public class BookingService {
         event(order, "CONFIRMED", "CUSTOMER", owner, "Service location confirmed");
     }
 
+    public record CompletedHomeJob(UUID id, UUID partnerId, String serviceName, OffsetDateTime startsAt) {}
+
+    public List<CompletedHomeJob> completedHomeJobs(UUID executor) {
+        return db.query("""
+                select b.id, v.partner_id, b.service_name, b.starts_at
+                from transactions.bookings b
+                join marketplace.booking_venues v on v.id = b.venue_id
+                join marketplace.booking_masters m on m.id = b.master_id and m.venue_id = b.venue_id
+                where b.category = 'CLEANING' and b.status = 'COMPLETED' and m.user_id = ? and m.active
+                order by b.starts_at desc, b.id limit 100
+                """, (rs, n) -> new CompletedHomeJob(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
+                rs.getString(3), rs.getObject(4, OffsetDateTime.class)), executor);
+    }
+
     /** Free cancellation until the appointment starts; afterwards it is a no-show/visit and cannot be cancelled. */
     @Transactional
     public BookingView cancel(UUID user, UUID id) {

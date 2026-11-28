@@ -26,11 +26,15 @@ class HomeServicePhotoStorageConfiguration {
             + "|executor/home-services/jobs|partner/partners/" + UUID_SEGMENT + "/home-services/offers)/"
             + UUID_SEGMENT + "/photos");
 
+    private static final Pattern CASE_UPLOAD = Pattern.compile("/api/v1/home-services/bookings/" + UUID_SEGMENT
+            + "/cases/" + UUID_SEGMENT + "/photos");
+
     @Bean
     @ConditionalOnProperty(name = {"app.booking.enabled", "app.identity.consumer-enabled", "app.auth.phone.enabled"}, havingValue = "true")
     ApiBodyLimitFilter.StreamingRoute homeServicePhotoUploadRoute() {
         return request -> HttpMethod.POST.matches(request.getMethod())
-                && PHOTO_UPLOAD.matcher(request.getServletPath()).matches();
+                && (PHOTO_UPLOAD.matcher(request.getServletPath()).matches()
+                        || CASE_UPLOAD.matcher(request.getServletPath()).matches());
     }
 
 

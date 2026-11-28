@@ -27,8 +27,8 @@ class HomeServicePhotos {
             and partner_id is not distinct from ?::uuid
             """;
 
-    enum Purpose { PROBLEM, BEFORE, AFTER, EXTRA, GALLERY, REVIEW }
-    enum Subject { BOOKING, OFFER, REVIEW }
+    enum Purpose { PROBLEM, BEFORE, AFTER, EXTRA, GALLERY, REVIEW, EVIDENCE }
+    enum Subject { BOOKING, OFFER, REVIEW, CASE }
     enum Moderation { PRIVATE, PENDING, PUBLISHED, HIDDEN }
 
     record Access(Subject subject, UUID id, UUID venue, UUID partner, UUID actor,
@@ -83,7 +83,7 @@ class HomeServicePhotos {
                     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """, photoId, scope.subject().name(), scope.id(), scope.venue(), scope.partner(), scope.actor(), purpose.name(), idempotencyKey,
                     hash, input.contentType(), input.bytes().length, input.width(), input.height(),
-                    scope.subject() == Subject.BOOKING ? "PRIVATE" : "PENDING");
+                    (scope.subject() == Subject.BOOKING || scope.subject() == Subject.CASE) ? "PRIVATE" : "PENDING");
             return photoId;
         });
 
@@ -137,7 +137,7 @@ class HomeServicePhotos {
     void moderate(Supplier<Access> authorize, UUID photo, Moderation decision) {
         transactions.executeWithoutResult(transaction -> {
             Access scope = authorize.get();
-            if (!scope.staff() || scope.subject() == Subject.BOOKING
+            if (!scope.staff() || (scope.subject() != Subject.OFFER && scope.subject() != Subject.REVIEW)
                     || (decision != Moderation.PUBLISHED && decision != Moderation.HIDDEN)) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "PHOTO_MODERATION_INVALID", "Select PUBLISHED or HIDDEN");
             }

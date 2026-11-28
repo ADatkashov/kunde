@@ -256,6 +256,96 @@ class HomeServicesVisitApiIntegrationTest {
                 .header("Authorization", "Bearer " + executor).header("Idempotency-Key", UUID.randomUUID().toString()));
     }
 
+    @Test
+    void homeServiceCaseSharesSupportHistoryAndPreservesTheOrder() throws Exception {
+        String order = confirmedBooking();
+        String customerCases = "/api/v1/home-services/bookings/" + order + "/cases";
+        String executorCases = "/api/v1/executor/home-services/jobs/" + order + "/cases";
+        String partnerCases = "/api/v1/partner/partners/" + partnerA + "/home-services/orders/" + order + "/cases";
+        String otherPartner = "/api/v1/partner/partners/" + partnerB + "/home-services/orders/" + order + "/cases";
+        String adminCases = "/api/v1/admin/home-services/orders/" + order + "/cases";
+        String key = "synthetic-home-case-001";
+        String complaint = """
+                {"kind":"COMPLAINT","reason":"QUALITY","description":"Synthetic issue"}
+                """;
+        String warranty = """
+                {"kind":"WARRANTY","reason":"DEFECT_RETURNED","description":"Synthetic warranty request"}
+                """;
+        UUID assignedMaster = db.queryForObject("select master_id from transactions.bookings where id = ?::uuid", UUID.class, order);
+        var before = db.queryForMap("select status, price_minor, starts_at from transactions.bookings where id = ?::uuid", order);
+
+        openCase(customerCases, stranger, key, complaint).andExpect(status().isNotFound());
+        openCase(customerCases, customer, key, warranty).andExpect(status().isConflict());
+        String id = JsonPath.read(body(openCase(customerCases, customer, key, complaint).andExpect(status().isCreated())), "$.id");
+        openCase(customerCases, customer, key, complaint).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        openCase(customerCases, customer, "synthetic-home-case-002", complaint).andExpect(status().isConflict());
+        call("GET", otherPartner + "/" + id, stranger, null).andExpect(status().isNotFound());
+        call("GET", customerCases + "/" + id, stranger, null).andExpect(status().isNotFound());
+        call("GET", executorCases + "/" + id, executor, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.item.description").value("Synthetic issue"));
+        String partnerReply = partnerCases + "/" + id + "/replies";
+        String reply = JsonPath.read(body(replyCase(partnerReply, owner, "synthetic-partner-reply-01", "We checked the order")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("PARTNER"))), "$.id");
+        replyCase(partnerReply, owner, "synthetic-partner-reply-01", "We checked the order").andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(reply));
+        replyCase(executorCases + "/" + id + "/replies", executor, "synthetic-executor-reply-01", "Photographs available")
+                .andExpect(status().isOk()).andExpect(jsonPath("$.role").value("EXECUTOR"));
+        var image = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(2, 2, java.awt.image.BufferedImage.TYPE_INT_RGB), "png", image);
+        String evidence = customerCases + "/" + id + "/photos";
+        uploadPhoto(evidence, stranger, image.toByteArray()).andExpect(status().isNotFound());
+        String photo = JsonPath.read(body(uploadPhoto(evidence, customer, image.toByteArray()).andExpect(status().isOk())
+                .andExpect(jsonPath("$.moderation").value("PRIVATE"))), "$.id");
+        call("GET", partnerCases + "/" + id + "/photos", owner, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(photo));
+        call("GET", otherPartner + "/" + id + "/photos/" + photo, stranger, null).andExpect(status().isNotFound());
+        call("GET", adminCases + "/" + id, staff, null).andExpect(status().isForbidden());
+
+        String admin = com.nimbusds.jwt.SignedJWT.parse(staff).getJWTClaimsSet().getSubject();
+        db.update("insert into identity.admin_grants (user_id, permission, reason) values (?::uuid, 'HOME_SERVICES_OPERATIONS', 'synthetic')", admin);
+        var decision = put(adminCases + "/" + id + "/decision").header("Authorization", "Bearer " + staff)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"decision\":\"UPHELD\",\"note\":\"Synthetic decision\"}");
+        http.perform(decision).andExpect(status().isOk()).andExpect(jsonPath("$.decision").value("UPHELD"));
+        http.perform(decision).andExpect(status().isOk());
+        replyCase(customerCases + "/" + id + "/replies", customer, "synthetic-customer-reply-01", "Late reply")
+                .andExpect(status().isConflict());
+        call("GET", customerCases, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].unread").value(true));
+        http.perform(delete(evidence + "/" + photo).header("Authorization", "Bearer " + customer))
+                .andExpect(status().isConflict());
+        call("GET", customerCases + "/" + id, customer, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.item.status").value("RESOLVED")).andExpect(jsonPath("$.history.length()").value(4))
+                .andExpect(jsonPath("$.history[3].eventType").value("RESOLVED"));
+        call("GET", customerCases, customer, null).andExpect(status().isOk()).andExpect(jsonPath("$[0].unread").value(false));
+        assertThat(db.queryForMap("select status, price_minor, starts_at from transactions.bookings where id = ?::uuid", order))
+                .isEqualTo(before);
+        assertThat(db.queryForObject("select count(*) from support.cases where id = ?::uuid", Long.class, id)).isEqualTo(1L);
+
+        long version = db.queryForObject("select version from transactions.bookings where id = ?::uuid", Long.class, order);
+        call("POST", "/api/v1/executor/home-services/jobs/" + order + "/decline", executor,
+                "{\"expectedVersion\":" + version + ",\"reason\":\"Synthetic release\"}").andExpect(status().isNoContent());
+        call("GET", executorCases + "/" + id, executor, null).andExpect(status().isNotFound());
+        call("GET", executorCases + "/" + id + "/photos", executor, null).andExpect(status().isNotFound());
+
+        db.update("update transactions.bookings set status = 'COMPLETED', master_id = ? where id = ?::uuid", assignedMaster, order);
+        openCase(customerCases, customer, "synthetic-home-warranty-01", warranty).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("WARRANTY"));
+        call("GET", "/api/v1/executor/home-services/case-orders", executor, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").value(order));
+        call("GET", "/api/v1/executor/home-services/case-orders", stranger, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private ResultActions replyCase(String path, String actor, String key, String message) throws Exception {
+        return http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(
+                new ObjectMapper().writeValueAsString(java.util.Map.of("message", message)))
+                .header("Authorization", "Bearer " + actor).header("Idempotency-Key", key));
+    }
+
+    private ResultActions openCase(String path, String actor, String key, String json) throws Exception {
+        return http.perform(post(path).contentType(MediaType.APPLICATION_JSON).content(json)
+                .header("Authorization", "Bearer " + actor).header("Idempotency-Key", key));
+    }
+
     private String body(ResultActions r) throws Exception { return r.andReturn().getResponse().getContentAsString(); }
 
     private String loginBody(String phone) throws Exception {
