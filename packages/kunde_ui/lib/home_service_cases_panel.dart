@@ -118,7 +118,8 @@ class _HomeServiceCasesPanelState extends State<HomeServiceCasesPanel> {
                                   semanticLabel: s.t('Новые события',
                                       'Жаңа оқиғалар', 'New activity'))
                               : null,
-                          title: Text(homeServiceCaseKindLabel(s, item['kind'] as String)),
+                          title: Text(homeServiceCaseKindLabel(
+                              s, item['kind'] as String)),
                           subtitle:
                               Text(_caseStatus(s, item['status'] as String)),
                           trailing: const Icon(Icons.chevron_right),
@@ -142,11 +143,13 @@ class _HomeServiceCasesPanelState extends State<HomeServiceCasesPanel> {
   }
 }
 
-String homeServiceCaseKindLabel(RideStrings s, String kind) => kind == 'WARRANTY'
-    ? s.t('Гарантийное обращение', 'Кепілдік өтініші', 'Warranty claim')
-    : s.t('Жалоба', 'Шағым', 'Complaint');
+String homeServiceCaseKindLabel(RideStrings s, String kind) =>
+    kind == 'WARRANTY'
+        ? s.t('Гарантийное обращение', 'Кепілдік өтініші', 'Warranty claim')
+        : s.t('Жалоба', 'Шағым', 'Complaint');
 
-String homeServiceCaseReasonLabel(RideStrings s, String reason) => switch (reason) {
+String homeServiceCaseReasonLabel(RideStrings s, String reason) =>
+    switch (reason) {
       'SERVICE_NOT_DELIVERED' => s.t(
           'Услуга не оказана',
           'Қызмет көрсетілмеді',
@@ -155,7 +158,8 @@ String homeServiceCaseReasonLabel(RideStrings s, String reason) => switch (reaso
       'QUALITY' => s.t('Качество работы', 'Жұмыс сапасы', 'Quality of work'),
       'DAMAGE' => s.t('Повреждение', 'Зақым', 'Damage'),
       'CONDUCT' => s.t('Поведение', 'Мінез-құлық', 'Conduct'),
-      'NO_SHOW' => s.t('Мастер не пришёл', 'Шебер келмеді', 'The master did not come'),
+      'NO_SHOW' =>
+        s.t('Мастер не пришёл', 'Шебер келмеді', 'The master did not come'),
       'INCOMPLETE_WORK' => s.t(
           'Работа не завершена',
           'Жұмыс аяқталмады',
@@ -292,7 +296,9 @@ class _NewCaseState extends State<_NewCase> {
                 initialValue: _type,
                 items: [
                   for (final kind in ['COMPLAINT', 'WARRANTY'])
-                    DropdownMenuItem(value: kind, child: Text(homeServiceCaseKindLabel(s, kind))),
+                    DropdownMenuItem(
+                        value: kind,
+                        child: Text(homeServiceCaseKindLabel(s, kind))),
                 ],
                 onChanged: _busy
                     ? null
@@ -569,7 +575,8 @@ String _decisionLabel(RideStrings s, String decision) => switch (decision) {
           'Серіктес пайдасына',
           'In favour of the partner',
         ),
-      'PARTIAL' => s.t('Частичное решение', 'Ішінара шешім', 'Partial decision'),
+      'PARTIAL' =>
+        s.t('Частичное решение', 'Ішінара шешім', 'Partial decision'),
       _ => s.t('Без действий', 'Әрекетсіз', 'No action'),
     };
 

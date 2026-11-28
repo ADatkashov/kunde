@@ -140,8 +140,8 @@ class _HomeServicesCasesScreenState extends State<HomeServicesCasesScreen> {
                 final items = snapshot.data!;
                 if (items.isEmpty) {
                   return Center(
-                    child: Text(
-                        s.t('Обращений нет', 'Өтініштер жоқ', 'No cases')),
+                    child:
+                        Text(s.t('Обращений нет', 'Өтініштер жоқ', 'No cases')),
                   );
                 }
                 return ListView.builder(
@@ -154,7 +154,8 @@ class _HomeServicesCasesScreenState extends State<HomeServicesCasesScreen> {
                       leading: Icon(resolved
                           ? Icons.check_circle_outline
                           : Icons.report_problem_outlined),
-                      title: Text(homeServiceCaseReasonLabel(s, d['reason'] as String)),
+                      title: Text(
+                          homeServiceCaseReasonLabel(s, d['reason'] as String)),
                       subtitle: Text(
                         '${d['description']}',
                         maxLines: 2,

@@ -455,8 +455,8 @@ class _RideAdminScreenState extends State<RideAdminScreen> {
           Card(
             child: ListTile(
               leading: const Icon(Icons.report_problem_outlined),
-              title: Text(s.t('Дом и быт: обращения', 'Үй және тұрмыс: өтініштер',
-                  'Home services cases')),
+              title: Text(s.t('Дом и быт: обращения',
+                  'Үй және тұрмыс: өтініштер', 'Home services cases')),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push<void>(MaterialPageRoute(
                 builder: (_) => HomeServicesCasesScreen(auth: widget.auth),

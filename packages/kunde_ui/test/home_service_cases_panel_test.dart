@@ -64,14 +64,20 @@ void main() {
     await tester.tap(find.text('History'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Customer · '), findsOneWidget);
-    for (final decision in const ['UPHELD', 'DISMISSED', 'PARTIAL', 'NO_ACTION']) {
+    for (final decision in const [
+      'UPHELD',
+      'DISMISSED',
+      'PARTIAL',
+      'NO_ACTION'
+    ]) {
       expect(find.byKey(ValueKey('case-decision-$decision')), findsOneWidget);
     }
     await tester.tap(find.byKey(const ValueKey('case-decision-PARTIAL')));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'Agreed partially');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.widgetWithText(FilledButton, 'Save decision'));
+    await tester
+        .ensureVisible(find.widgetWithText(FilledButton, 'Save decision'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Save decision'));
     await tester.pumpAndSettle();
@@ -146,12 +152,12 @@ class _Cases implements HomeServiceCasesApi {
           },
         ]
       : [
-        if (keys.length == 2)
-          {
-            'item': {'id': 'case-1', 'kind': 'WARRANTY', 'status': 'OPEN'},
-            'unread': false,
-          },
-      ];
+          if (keys.length == 2)
+            {
+              'item': {'id': 'case-1', 'kind': 'WARRANTY', 'status': 'OPEN'},
+              'unread': false,
+            },
+        ];
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -61,8 +61,8 @@ void main() {
     final auth = _Session();
     await tester.pumpWidget(_app(auth));
     await tester.pumpAndSettle();
-    expect(auth.calls.first,
-        'GET admin/home-services/cases?limit=50&status=OPEN');
+    expect(
+        auth.calls.first, 'GET admin/home-services/cases?limit=50&status=OPEN');
     expect(find.text('Течёт кран'), findsOneWidget);
 
     await tester.enterText(
@@ -99,7 +99,12 @@ void main() {
     expect(auth.calls, contains('GET admin/home-services/orders/b1/cases'));
     await tester.tap(find.byKey(const ValueKey('case-c1')));
     await tester.pumpAndSettle();
-    for (final decision in const ['UPHELD', 'DISMISSED', 'PARTIAL', 'NO_ACTION']) {
+    for (final decision in const [
+      'UPHELD',
+      'DISMISSED',
+      'PARTIAL',
+      'NO_ACTION'
+    ]) {
       expect(find.byKey(ValueKey('case-decision-$decision')), findsOneWidget);
     }
   });
